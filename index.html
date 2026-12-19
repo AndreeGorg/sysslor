@@ -498,9 +498,17 @@ function calView(){
     return h+`<div class="item"><div class="t"><b>${e.time?esc(e.time)+' ':''}${esc(e.title)}</b><div class="small muted">${e.who?esc(kidById(e.who)?.name||''):'Alla'}${e.note?' · '+esc(e.note):''}</div></div><button class="x" data-rmev="${esc(e.id)}" aria-label="Ta bort">✕</button></div>`}).join('')||'<p class="muted">Inget inplanerat.</p>'}</div>
   ${old.length&&isP()?`<div class="row" style="margin-top:10px"><button class="ghost" data-clearev="1">Ta bort ${old.length} passerade</button></div>`:''}`;
 }
+function pushBox(){
+  const st=PUSH.state;
+  if(st==='on')return `<div class="card row" style="align-items:center;gap:10px;margin:12px 0"><span style="flex:1">🔔 Notiser är på för den här telefonen.</span><button class="ghost" data-push="off">Stäng av</button></div>`;
+  if(st==='ios')return `<div class="card small" style="margin:12px 0">🔔 Vill du få notiser om nya lappar? På iPhone: öppna appen i Safari, tryck på Dela och sedan <b>Lägg till på hemskärmen</b>. Öppna appen från hemskärmen och slå på notiser här.</div>`;
+  if(st==='denied')return `<div class="card small" style="margin:12px 0">🔔 Notiser är blockerade för appen. Du kan tillåta dem i telefonens inställningar.</div>`;
+  if(st==='off')return `<div class="card row" style="align-items:center;gap:10px;margin:12px 0"><span style="flex:1">🔔 Få en notis när någon sätter upp en ny lapp.</span><button class="pri" data-push="on">Slå på notiser</button></div>`;
+  return '';
+}
 function boardView(){
   const posts=S.notes.slice().sort((a,b)=>b.at-a.at).slice(0,40);
-  return `<form class="row" id="fNote"><input id="nText" required maxlength="200" placeholder="Skriv ett meddelande till familjen" style="flex:1 1 220px"><button class="pri">Sätt upp</button></form>
+  return pushBox()+`<form class="row" id="fNote"><input id="nText" required maxlength="200" placeholder="Skriv ett meddelande till familjen" style="flex:1 1 220px"><button class="pri">Sätt upp</button></form>
   <div style="margin-top:12px">${posts.map(p=>`<div class="post"><div>${esc(p.text)}</div><div class="row small muted" style="justify-content:space-between"><span>${esc(p.by||'')} · ${new Date(p.at).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'numeric'})} ${new Date(p.at).toTimeString().slice(0,5)}</span>${isP()||p.by===meName()?`<button class="x" data-rmnote="${esc(p.id)}">Ta bort</button>`:''}</div></div>`).join('')||'<p class="muted">Tavlan är tom.</p>'}</div>`;
 }
 const meKey=()=>isP()?who:who;
@@ -600,6 +608,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button,img[data-big]');if(!b)return;
   const d=b.dataset;
   try{
+    if(d.push){b.disabled=true;await (d.push==='on'?pushOn():pushOff());render();return}
     if(d.big){const im=$('imgBig');im.src=imgSrc(d.big);$('dImg').classList.remove('zoom');$('dImg').showModal();return}
     if(d.who){if(d.who.startsWith('p:'))askPin(d.who.slice(2));else{who=d.who;store('sysslor.who',who);render()}return}
     if(d.tab){tab=d.tab;store('hh.tab',tab);render();return}
@@ -674,7 +683,7 @@ document.addEventListener('submit',async e=>{
     if(f.id==='fIng'){const items=$('ingText').value.split(/[\n,]/).map(s=>s.trim()).filter(Boolean);for(const text of items)await db.doc('shop/'+rid()).set({text,by,done:false,at:Date.now()});$('ingText').value='';if(items.length)alertBar(items.length+' saker lades i inköpslistan.')}
     if(f.id==='fWish'){await db.doc('wishes/'+rid()).set({dish:v('wText'),by,at:now});$('wText').value=''}
     if(f.id==='fEv'){await db.doc('events/'+rid()).set({title:v('eTitle'),date:$('eDate').value,time:$('eTime').value,who:$('eWho').value,note:v('eNote'),by,at:now});$('eTitle').value='';$('eNote').value=''}
-    if(f.id==='fNote'){await db.doc('notes/'+rid()).set({text:v('nText'),by,at:now});$('nText').value=''}
+    if(f.id==='fNote'){const text=v('nText');await db.doc('notes/'+rid()).set({text,by,at:now});$('nText').value='';notify('Ny lapp från '+by,text,'tavla')}
     if(f.id==='fTurn'){await db.doc('turns/'+rid()).set({title:v('tText'),order:kidsSorted().map(k=>k.id),idx:0,created:now});$('tText').value=''}
     if(f.id==='fRem'){await db.doc('reminders/'+rid()).set({text:v('rText'),kidId:$('rKid').value,time:$('rTime').value,days:DAYS.map((_,i)=>i).filter(i=>$('rD'+i).checked),at:now});$('rText').value=''}
   }catch(er){alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
@@ -712,12 +721,43 @@ const makeAssets=()=>({async upload(blob){
   const path=new Date().toISOString().slice(0,7)+'/'+crypto.randomUUID()+'.jpg';
   const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg'});if(error)throw error;return{id:path}},
   async remove(path){await sb.storage.from('photos').remove([path])}});
+/* ---------- notiser ---------- */
+const PUSH={state:'',reg:null,sub:null};
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function pushInit(){
+  if(!('serviceWorker' in navigator)){PUSH.state='';return}
+  try{PUSH.reg=await navigator.serviceWorker.register('sw.js')}catch{PUSH.state='';return}
+  if(!('PushManager' in window)||!('Notification' in window)){PUSH.state=isIOS&&!standalone?'ios':'';soon();return}
+  PUSH.sub=await PUSH.reg.pushManager.getSubscription();
+  PUSH.state=Notification.permission==='denied'?'denied':PUSH.sub?'on':'off';
+  if(PUSH.sub)saveSub(PUSH.sub).catch(()=>{});
+  soon();
+}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function subId(sub){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));return [...new Uint8Array(h)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function saveSub(sub){await db.doc('push/'+await subId(sub)).set({sub:sub.toJSON(),who:who||'',name:meName()||'',at:Date.now()})}
+async function pushOn(){
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){PUSH.state=perm==='denied'?'denied':'off';alertBar('Notiser tilläts inte.');return}
+    const {data,error}=await sb.functions.invoke('push',{body:{action:'key'}});if(error||!data?.publicKey)throw error||new Error('ingen nyckel');
+    PUSH.sub=await PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(data.publicKey)});
+    await saveSub(PUSH.sub);PUSH.state='on';alertBar('Notiser är på!');
+  }catch(e){alertBar('Kunde inte slå på notiser: '+(e?.message||'okänt fel'))}
+}
+async function pushOff(){
+  try{if(PUSH.sub){const id=await subId(PUSH.sub);await PUSH.sub.unsubscribe();await db.doc('push/'+id).delete()}}catch{}
+  PUSH.sub=null;PUSH.state='off';
+}
+function notify(title,body,tag){sb.functions.invoke('push',{body:{action:'send',title,body,tag,except:PUSH.sub?.endpoint||''}}).catch(()=>{})}
 async function start(){
   db={doc:docRef};assets=makeAssets();S.login=false;
   for(const col of COLS){(subs[col]||(subs[col]=[])).push(docs=>{
     if(col==='settings'){const m=docs.find(d=>d.id==='main');S.cfg=m?{...m}:{};delete S.cfg.id;S.pin=String(S.cfg.pin||'')}
     else S[col]=docs;S.ready[col]=1;soon()});}
   await reloadAll();
+  pushInit();
   sb.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
     const r=p.eventType==='DELETE'?p.old:p.new;if(!r||!cache[r.col])return;
     if(p.eventType==='DELETE')cache[r.col].delete(r.id);else cache[r.col].set(r.id,r.data);emit(r.col)}).subscribe();
