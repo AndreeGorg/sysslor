@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sysslor</title>
+<meta name="description" content="En familjeapp för hushållssysslor där barn ser dagens sysslor, bockar av dem och laddar upp ett foto som bevis. Föräldrar lägger in sysslor och poäng, ser vad som gjorts och godkänner eller skickar tillbaka. Gul och glad mobilvy med stora knappar, som en sysslolista eller veckopengstavla.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#ffcf3f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sysslor">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffdf6,#16152b);--card:light-dark(#ffffff,#22213f);--ink:light-dark(#1d1b3a,#f4f2ff);--mute:light-dark(#615e80,#aeaacb);
+--sun:#ffcf3f;--sunInk:#1d1b3a;--coral:#ff5a5f;--sky:light-dark(#3867d6,#7aa2ff);--ok:light-dark(#1f8a4c,#5fd394);--line:light-dark(#ece7d6,#35335a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 16px;font-weight:800;background:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label.photo:focus-within{outline:3px solid var(--sky);outline-offset:2px}
+button.pri{background:var(--coral);color:#fff}button.ok{background:var(--ok);color:#fff}button.ghost{background:transparent;border:2px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font-size:16px;width:100%;padding:11px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card)}
+header{background:var(--sun);color:var(--sunInk)}
+.bar{max-width:900px;margin:auto;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.bar h1{margin:0;font-size:30px;font-weight:900;line-height:1.05;flex:1}
+.bar button{background:#fff8;color:var(--sunInk)}
+main{max-width:900px;margin:auto;padding:16px 16px 60px}
+h2{font-size:24px;font-weight:900;margin:22px 0 10px;line-height:1.1}
+.muted{color:var(--mute)}.small{font-size:14px}
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:8px}
+.who button{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 10px;background:var(--card);border:2px solid var(--line);border-radius:22px;font-size:20px}
+.av{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:32px}
+.hero{background:var(--sun);color:var(--sunInk);margin:-16px -16px 8px;padding:6px 16px 22px}
+.hero .in{max-width:900px;margin:auto;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.hero h2{margin:0;font-size:34px}
+.pts{display:flex;gap:10px;flex-wrap:wrap}.pts div{background:#fff9;border-radius:16px;padding:8px 14px;font-weight:800}.pts b{font-size:26px;display:block;line-height:1}
+.prog{height:14px;border-radius:9px;background:#fff8;overflow:hidden;flex-basis:100%}.prog i{display:block;height:100%;background:var(--coral);border-radius:9px;transition:width .4s}
+.list{display:grid;gap:12px}
+.chore{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.chore .t{flex:1 1 180px}.chore .t b{font-size:19px;display:block;line-height:1.2}
+.chore.done{opacity:.75}
+.chip{display:inline-block;font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--line)}
+.chip.p{background:#ffe9a8;color:#5c4400}.chip.a{background:#c9f1d9;color:#0d5130}.chip.r{background:#ffd3d4;color:#7a1316}
+.chore img,.rev img{width:84px;height:84px;object-fit:cover;border-radius:14px;cursor:zoom-in}
+.rev{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
+.rev img{width:120px;height:120px}
+.rev .acts{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}.rev .acts input{flex:1 1 200px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;margin-bottom:6px}
+.tabs button{flex:none;background:var(--card);border:2px solid var(--line)}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.badge{background:var(--coral);color:#fff;border-radius:99px;padding:0 8px;margin-left:6px;font-size:13px}
+form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px}
+form.grid label{font-weight:700;font-size:14px;display:grid;gap:4px}
+.days{display:flex;gap:6px;flex-wrap:wrap}.days label{display:flex;align-items:center;gap:4px;font-weight:700}.days input{width:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.base{background:#fff9;border-radius:16px;padding:10px 14px;flex-basis:100%;color:var(--sunInk)}.kidsum .base{background:var(--bg);color:var(--ink);margin-top:10px}
+.kidrow{display:grid;gap:10px}
+.kidsum{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px}
+.kidsum .row{justify-content:space-between}
+.bars{display:grid;gap:6px;margin-top:8px}.bars div{display:flex;gap:8px;align-items:center;font-size:14px}
+dialog{border:0;border-radius:24px;padding:20px;width:min(460px,calc(100vw - 24px));background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog h3{margin:0 0 10px;font-size:22px}
+label.photo{display:grid;place-items:center;border:3px dashed var(--line);border-radius:18px;min-height:150px;cursor:pointer;text-align:center;padding:10px;font-weight:800;overflow:hidden}
+label.photo input{position:absolute;opacity:0;width:1px;height:1px}
+label.photo img{max-width:100%;max-height:260px;border-radius:12px}
+.note{background:#fff3c4;color:#5c4400;border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:700}
+#big{padding:8px;background:#000}#big img{max-width:100%;max-height:85vh;display:block;margin:auto}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:20px;padding:24px;text-align:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar"><h1>Sysslor</h1><span id="me"></span><button id="swap" hidden>Byt person</button></div></header>
+<main id="app"><p class="muted">Laddar…</p></main>
+
+<dialog id="dDone"><form method="dialog" id="fDone">
+<h3 id="dTitle">Klar!</h3>
+<label class="photo" id="phLbl"><input type="file" id="phIn" accept="image/*" capture="environment"><span id="phTxt">Tryck här och ta ett foto som bevis</span></label>
+<p class="small muted" id="phHint"></p>
+<label class="small" style="font-weight:700;display:grid;gap:4px;margin-top:8px">Något du vill säga? (valfritt)<input id="dNote" maxlength="200"></label>
+<div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="dCancel">Avbryt</button><button class="pri" id="dSend">Skicka till förälder</button></div>
+</form></dialog>
+
+<dialog id="dPin"><form method="dialog" id="fPin">
+<h3>Föräldraläge</h3><p class="muted small">Skriv föräldrakoden.</p>
+<input id="pinIn" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Föräldrakod">
+<p id="pinErr" class="small" style="color:var(--coral);min-height:1.4em"></p>
+<div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="pinCancel">Avbryt</button><button class="pri">Öppna</button></div>
+</form></dialog>
+
+<dialog id="big"><img id="bigImg" alt="Foto som bevis"></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const wd=d=>(d.getDay()+6)%7;
+/* en vecka hos pappa/mamma går fredag till fredag: veckan börjar på fredagen */
+const monday=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+2)%7));return ds(x)};
+const DAYS=['mån','tis','ons','tor','fre','lör','sön'];
+const COLORS=['#ff5a5f','#3867d6','#8854d0','#20a39e','#f7931e','#e84393'];
+const REP={daily:'Varje dag',days:'Vissa dagar',weekly:'En gång i veckan',once:'En gång'};
+const store=(k,v)=>{try{v===undefined?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+
+let db=null,assets=null;
+const S={kids:[],chores:[],done:[],pin:'',kr:0,cfg:{},ready:{kids:0,chores:0,done:0}};
+let who=load('sysslor.who');let tab='review';let err='';
+
+const today=()=>ds(new Date());
+function slotId(c,date){
+  if(c.rep==='once')return c.id+'_once';
+  if(c.rep==='weekly')return c.id+'_w'+monday(parse(date));
+  return c.id+'_'+date;
+}
+function dueOn(c,date){
+  if(c.paused||!present(date))return false;
+  const d=parse(date);
+  if(c.rep==='days')return (c.days||[]).includes(wd(d));
+  if(c.rep==='once'){const x=S.done.find(x=>x.id===c.id+'_once');return !x||x.status!=='approved'||x.date===date}
+  return true;
+}
+const isoWeek=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+3-wd(d));const j=new Date(t.getFullYear(),0,4);return 1+Math.round(((t-j)/864e5-3+wd(j))/7)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ds(d)};
+function present(date){const mk=monday(parse(date));const ov=(S.cfg.weeks||{})[mk];if(ov===true||ov===false)return ov;
+  const sc=S.cfg.sched||'all';if(sc==='all')return true;
+  if(sc==='alt'&&S.cfg.anchor){const n=Math.round((parse(mk)-parse(monday(parse(S.cfg.anchor))))/864e5/7);return ((n%2)+2)%2===0}const odd=isoWeek(parse(mk))%2===1;return sc==='odd'?odd:!odd}
+function baseWeeks(kidId,ym){
+  const req=S.chores.filter(c=>c.kidId===kidId&&c.base&&!c.paused);const out=[];const tw=monday(new Date());
+  let mk=monday(parse(ym+'-01'));
+  for(let i=0;i<6;i++,mk=addDays(mk,7)){
+    if(addDays(mk,3).slice(0,7)!==ym)continue;
+    if(!present(mk))continue;
+    const end=addDays(mk,6);
+    const miss=req.filter(c=>!S.done.some(x=>x.choreId===c.id&&x.status==='approved'&&x.date>=mk&&x.date<=end));
+    out.push({mk,w:isoWeek(parse(mk)),miss,state:!miss.length?'ok':mk>tw?'future':mk===tw?'open':'missed'});
+  }
+  return {req,weeks:out,missed:out.some(w=>w.state==='missed'),done:out.length>0&&out.every(w=>w.state==='ok')};
+}
+function baseHtml(kidId){
+  const ym=today().slice(0,7),b=baseWeeks(kidId,ym);
+  if(!b.req.length)return '';
+  const allow=+S.cfg.allow||0;
+  const head=b.missed?'<span class="chip r">Månadspengen är inte klar</span>':b.done?'<span class="chip a">Månadspengen är klar</span>':'<span class="chip p">På väg mot månadspengen</span>';
+  return `<div class="base">${head}<div class="small" style="margin-top:6px">Grundsysslor i ${MON[new Date().getMonth()]}: ${b.weeks.map(w=>`<span class="chip ${w.state==='ok'?'a':w.state==='missed'?'r':w.state==='open'?'p':''}">v.${w.w} ${w.state==='ok'?'klar':w.state==='missed'?'missad':w.state==='open'?'pågår':'kommer'}</span>`).join(' ')||'inga veckor hos dig den här månaden'}</div>
+  ${allow?`<div class="small muted">Månadspeng: ${allow.toLocaleString('sv-SE')} kr om alla veckor är klara</div>`:''}</div>`;
+}
+const doneById=id=>S.done.find(x=>x.id===id);
+const kidById=id=>S.kids.find(k=>k.id===id);
+const pts=(kid,from)=>S.done.filter(x=>x.kidId===kid&&x.status==='approved'&&x.date>=from).reduce((a,x)=>a+(+x.points||0),0);
+let imgSrcFn=()=>'';const imgSrc=id=>imgSrcFn(id);
+const av=k=>`<span class="av" style="background:${COLORS.includes(k.color)?k.color:COLORS[0]}">${esc((k.name||'?').trim()[0]||'?').toUpperCase()}</span>`;
+
+function render(){
+  const app=$('app');
+  const k=who&&who!=='parent'?kidById(who):null;
+  if(who&&who!=='parent'&&!k&&S.ready.kids)who=null;
+  $('swap').hidden=!who;
+  $('me').textContent=who==='parent'?'Förälder':(k?k.name:'');
+  if(S.login)return app.innerHTML=`<h2>Logga in</h2><form class="grid" id="fLogin"><label>Familjens e-post<input id="famEm" type="email" autocomplete="username" required></label><label>Familjens lösenord<input id="famPw" type="password" autocomplete="current-password" required></label><button class="pri">Logga in</button><p id="loginErr" class="small" style="color:var(--coral)"></p></form><p class="small muted">Du behöver bara logga in en gång på varje telefon.</p>`;
+  if(!db){app.innerHTML=err?`<div class="empty">${esc(err)}</div>`:'<p class="muted">Laddar…</p>';return}
+  if(!who)return app.innerHTML=whoView();
+  if(who==='parent')return app.innerHTML=parentView();
+  if(k)return app.innerHTML=kidView(k);
+  app.innerHTML='<p class="muted">Laddar…</p>';
+}
+
+function whoView(){
+  const kids=S.kids.slice().sort((a,b)=>(a.order??0)-(b.order??0)||a.name.localeCompare(b.name));
+  return `<h2>Vem är du?</h2>
+  ${!S.kids.length&&S.ready.kids?'<p class="muted">Inga barn tillagda än. Tryck på Förälder och lägg till barnen under fliken Barn.</p>':''}
+  <div class="who">${kids.map(k=>`<button data-who="${esc(k.id)}">${av(k)}${esc(k.name)}</button>`).join('')}
+  <button data-who="parent"><span class="av" style="background:var(--ink);color:var(--bg)">F</span>Förälder</button></div>`;
+}
+
+function kidView(k){
+  const t=today(),list=S.chores.filter(c=>c.kidId===k.id&&dueOn(c,t));
+  const items=list.map(c=>({c,d:doneById(slotId(c,t))}));
+  const order={undefined:0,rejected:0,pending:1,approved:2};
+  items.sort((a,b)=>order[a.d?.status]-order[b.d?.status]);
+  const finished=items.filter(i=>i.d&&i.d.status!=='rejected').length;
+  const pct=items.length?Math.round(finished/items.length*100):0;
+  const week=pts(k.id,monday(new Date())),month=pts(k.id,t.slice(0,8)+'01');
+  const greet=new Date().getHours()<10?'God morgon':'Hej';
+  return `<div class="hero"><div class="in"><div style="flex:1 1 220px"><h2>${greet} ${esc(k.name)}!</h2>
+  <div>${!present(t)?'Du är inte här den här veckan.':items.length?`${finished} av ${items.length} sysslor klara`:'Inga sysslor i dag'}</div></div>
+  <div class="pts"><div><b>${week}</b>poäng i veckan</div><div><b>${month}</b>denna månad</div>${S.kr?`<div><b>${money(month)}</b>intjänat i ${MON[new Date().getMonth()]}</div>`:''}</div>
+  <div class="prog"><i style="width:${pct}%"></i></div>${baseHtml(k.id)}</div></div>
+  <h2>Att göra</h2>
+  <div class="list">${items.map(({c,d})=>{
+    const st=d?.status;
+    const chip=st==='approved'?'<span class="chip a">Godkänd</span>':st==='pending'?'<span class="chip p">Väntar på förälder</span>':st==='rejected'?'<span class="chip r">Gör om</span>':'';
+    return `<div class="chore ${st&&st!=='rejected'?'done':''}">
+    ${d?.photo?`<img src="${imgSrc(d.photo)}" alt="Ditt foto" data-big="${esc(d.photo)}">`:''}
+    <div class="t"><b>${esc(c.title)}</b><span class="small muted">${+c.points||0} poäng${c.photo?' · foto krävs':''}${c.rep==='weekly'?' · en gång i veckan':''}${c.base?' · krävs för månadspeng':''}</span>
+    ${chip?`<div>${chip}</div>`:''}${d?.reply?`<div class="small">Förälder: ${esc(d.reply)}</div>`:''}</div>
+    ${!st||st==='rejected'?`<button class="pri" data-do="${esc(c.id)}">Klar!</button>`:st==='pending'?`<button class="ghost" data-undo="${esc(d.id)}">Ångra</button>`:''}
+    </div>`}).join('')||'<div class="empty">Inga sysslor i dag. Skönt!</div>'}</div>
+  ${history(k.id)}`;
+}
+
+function history(kidId){
+  const t=today();
+  const old=S.done.filter(x=>x.kidId===kidId&&x.date<t).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).slice(0,15);
+  if(!old.length)return '';
+  return `<h2>Senaste dagarna</h2><div class="list">${old.map(x=>`<div class="chore">
+  ${x.photo?`<img src="${imgSrc(x.photo)}" alt="Foto" data-big="${esc(x.photo)}">`:''}
+  <div class="t"><b>${esc(x.title)}</b><span class="small muted">${esc(fmtDate(x.date))} · ${+x.points||0} poäng</span></div>
+  <span class="chip ${x.status==='approved'?'a':x.status==='pending'?'p':'r'}">${x.status==='approved'?'Godkänd':x.status==='pending'?'Väntar':'Ej godkänd'}</span></div>`).join('')}</div>`;
+}
+const MON=['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'];
+const money=p=>(Math.round(p*S.kr*100)/100).toLocaleString('sv-SE')+' kr';
+const fmtDate=s=>{const d=parse(s);return DAYS[wd(d)]+' '+d.getDate()+'/'+(d.getMonth()+1)};
+
+function parentView(){
+  const pend=S.done.filter(x=>x.status==='pending').sort((a,b)=>a.at-b.at);
+  const T=[['review','Att godkänna',pend.length],['today','Översikt'],['chores','Sysslor'],['kids','Barn'],['settings','Inställningar']];
+  const body={review:()=>reviewTab(pend),today:todayTab,chores:choresTab,kids:kidsTab,settings:settingsTab}[tab]();
+  return `<div class="tabs" role="tablist">${T.map(([id,l,n])=>`<button role="tab" aria-selected="${tab===id}" data-tab="${id}">${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('')}</div>${body}`;
+}
+function reviewTab(pend){
+  if(!pend.length)return '<div class="empty">Inget att godkänna just nu.</div>';
+  return `<div class="list">${pend.map(x=>{const k=kidById(x.kidId);return `<div class="rev">
+  ${x.photo?`<img src="${imgSrc(x.photo)}" alt="Foto från ${esc(k?.name)}" data-big="${esc(x.photo)}">`:'<div class="av" style="background:var(--line);color:var(--mute);width:120px;height:120px;border-radius:14px;font-size:14px">Inget foto</div>'}
+  <div><b style="font-size:19px">${esc(x.title)}</b><div class="small muted">${esc(k?.name||'Okänt barn')} · ${esc(fmtDate(x.date))} kl ${new Date(x.at).toTimeString().slice(0,5)} · ${+x.points||0} poäng</div>
+  ${x.note?`<div>”${esc(x.note)}”</div>`:''}</div>
+  <div class="acts"><input id="rep_${esc(x.id)}" placeholder="Kommentar till barnet (valfritt)" maxlength="200">
+  <button class="ghost" data-rej="${esc(x.id)}">Gör om</button><button class="ok" data-app="${esc(x.id)}">Godkänn</button></div></div>`}).join('')}</div>`;
+}
+function todayTab(){
+  const t=today(),wk=monday(new Date());
+  if(!S.kids.length)return '<div class="empty">Lägg till barnen under fliken Barn först.</div>';
+  const here=present(t);
+  return `<div class="kidsum" style="margin-bottom:12px"><div class="row"><div><b>Veckan från fredag ${esc(fmtDate(monday(new Date())))}:</b> barnen är ${here?'hos dig':'inte hos dig'}</div><button class="ghost" data-week="${here?0:1}">${here?'Markera som inte hos mig':'Markera som hos mig'}</button></div></div><div class="kidrow">${S.kids.map(k=>{
+    const list=S.chores.filter(c=>c.kidId===k.id&&dueOn(c,t));
+    const done=list.filter(c=>{const d=doneById(slotId(c,t));return d&&d.status!=='rejected'}).length;
+    return `<div class="kidsum"><div class="row"><div class="row">${av(k)}<div><b style="font-size:20px">${esc(k.name)}</b><div class="small muted">${done} av ${list.length} klara i dag · ${pts(k.id,wk)} poäng i veckan · ${pts(k.id,t.slice(0,8)+'01')} i månaden${S.kr?' ('+money(pts(k.id,t.slice(0,8)+'01'))+')':''}</div></div></div>${baseHtml(k.id)}</div>
+    <div class="bars">${list.map(c=>{const d=doneById(slotId(c,t));return `<div><span class="chip ${d?.status==='approved'?'a':d?.status==='pending'?'p':d?.status==='rejected'?'r':''}">${d?.status==='approved'?'Godkänd':d?.status==='pending'?'Väntar':d?.status==='rejected'?'Gör om':'Ej gjord'}</span>${esc(c.title)}</div>`}).join('')||'<div class="muted">Inga sysslor i dag</div>'}</div></div>`}).join('')}</div>`;
+}
+function choresTab(){
+  const kids=S.kids;
+  if(!kids.length)return '<div class="empty">Lägg till barnen under fliken Barn först.</div>';
+  const byKid=kids.map(k=>{const cs=S.chores.filter(c=>c.kidId===k.id).sort((a,b)=>a.title.localeCompare(b.title));
+    return `<h2>${esc(k.name)}</h2><div class="list">${cs.map(c=>`<div class="chore"><div class="t"><b>${esc(c.title)}</b>
+    <span class="small muted">${REP[c.rep]||''}${c.rep==='days'?' ('+(c.days||[]).map(i=>DAYS[i]).join(', ')+')':''} · ${+c.points||0} poäng${c.photo?' · foto krävs':''}${c.base?' · grundsyssla':''}${c.paused?' · pausad':''}</span></div>
+    <button class="ghost" data-pause="${esc(c.id)}">${c.paused?'Starta':'Pausa'}</button><button class="ghost" data-del="${esc(c.id)}">Ta bort</button></div>`).join('')||'<p class="muted">Inga sysslor än.</p>'}</div>`}).join('');
+  return `<form class="grid" id="fChore">
+  <label>Syssla<input id="cTitle" required maxlength="60" placeholder="T.ex. Töm diskmaskinen"></label>
+  <label>Vem<select id="cKid"><option value="*">Alla barn</option>${kids.map(k=>`<option value="${esc(k.id)}">${esc(k.name)}</option>`).join('')}</select></label>
+  <label>Hur ofta<select id="cRep">${Object.entries(REP).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+  <label>Poäng<input id="cPts" type="number" min="0" max="1000" value="10" inputmode="numeric"></label>
+  <div id="cDaysW" hidden><span class="small" style="font-weight:700">Vilka dagar</span><div class="days">${DAYS.map((d,i)=>`<label><input type="checkbox" id="cD${i}" value="${i}">${d}</label>`).join('')}</div></div>
+  <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cPhoto" style="width:auto" checked>Kräv foto som bevis</label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cBase" style="width:auto">Grundsyssla (krävs varje vecka för månadspeng)</label>
+  <button class="pri">Lägg till syssla</button></form>${S.chores.some(c=>c.base)?'':'<div class="kidsum" style="margin-top:12px"><b>Snabbstart:</b> lägg till grundsysslorna <i>Plocka ur diskmaskinen</i> och <i>Gå ut med soporna</i>, en gång i veckan för varje barn.<div style="margin-top:8px"><button class="pri" data-seed="1">Lägg till grundsysslorna</button></div></div>'}${byKid}`;
+}
+function kidsTab(){
+  return `<form class="grid" id="fKid"><label>Namn<input id="kName" required maxlength="30" placeholder="Barnets namn"></label><button class="pri">Lägg till barn</button></form>
+  <div class="list" style="margin-top:12px">${S.kids.map(k=>`<div class="chore">${av(k)}<div class="t"><b>${esc(k.name)}</b></div><button class="ghost" data-delkid="${esc(k.id)}">Ta bort</button></div>`).join('')}</div>`;
+}
+function settingsTab(){
+  return `<form class="grid" id="fPinSet"><label>Ny föräldrakod (siffror, lämna tom för att behålla)<input id="pinNew" inputmode="numeric" maxlength="8" autocomplete="off" value=""></label><label>Barnen är hos mig<select id="schedNew">${[['all','Alla veckor'],['alt','Varannan vecka'],['even','Jämna veckor'],['odd','Udda veckor']].map(([v,l])=>`<option value="${v}" ${(S.cfg.sched||'all')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>En fredag då barnen kom till dig (för varannan vecka)<input id="anchorNew" type="date" value="${esc(S.cfg.anchor||'')}"></label><label>Månadspeng i kronor (om grundsysslorna är klara)<input id="allowNew" type="number" min="0" inputmode="numeric" value="${S.cfg.allow||''}"></label><label>Extra kronor per poäng (0 = av)<input id="krNew" type="number" min="0" step="0.1" inputmode="decimal" value="${S.kr||''}"></label><button class="pri">Spara</button></form>
+  <p class="small muted">${S.pin?'En föräldrakod är satt.':'Ingen föräldrakod är satt, så vem som helst kan öppna föräldraläget.'} Koden hindrar att barnen råkar godkänna sina egna sysslor, men den är ingen riktig säkerhetsspärr.</p>
+  <p class="small muted">Veckorna räknas fredag till fredag. Nu: ${present(today())?'barnen är hos dig':'barnen är inte hos dig'} (perioden från fredag ${esc(fmtDate(monday(new Date())))}). Nästa period hos dig börjar fredag ${esc(fmtDate((()=>{let m=addDays(monday(new Date()),7);for(let i=0;i<8&&!present(m);i++)m=addDays(m,7);return m})()))}. En enskild vecka kan ändras under Översikt.</p><p class="small muted">Varje telefon kommer ihåg vem som använde appen senast.</p><button class="ghost" data-logout="1">Logga ut den här telefonen</button>`;
+}
+
+/* ---- photo ---- */
+let photoBlob=null,curChore=null;
+async function shrink(file){
+  try{
+    const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
+    const m=1400,r=Math.min(1,m/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*r);c.height=Math.round(bmp.height*r);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(res=>c.toBlob(b=>res(b||file),'image/jpeg',.8));
+  }catch(e){return file}
+}
+function openDone(c){
+  curChore=c;photoBlob=null;$('phIn').value='';$('dNote').value='';
+  $('dTitle').textContent=c.title;
+  $('phTxt').textContent='Tryck här och ta ett foto som bevis';
+  $('phLbl').hidden=!assets;
+  $('phHint').textContent=!assets?'Foton kan inte laddas upp på den här enheten just nu.':c.photo?'Ett foto behövs för den här sysslan.':'Foto är valfritt.';
+  $('dSend').disabled=false;$('dSend').textContent='Skicka till förälder';
+  $('dDone').showModal();
+}
+$('phIn').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('phTxt').textContent='Förbereder foto…';
+  photoBlob=await shrink(f);
+  const u=URL.createObjectURL(photoBlob);
+  $('phTxt').innerHTML='';const im=new Image();im.src=u;im.alt='Ditt foto';$('phTxt').append(im);
+});
+$('dCancel').addEventListener('click',()=>$('dDone').close());
+$('fDone').addEventListener('submit',async e=>{
+  e.preventDefault();const c=curChore;if(!c)return;
+  if(c.photo&&assets&&!photoBlob){$('phHint').textContent='Ta ett foto först, det behövs för den här sysslan.';return}
+  $('dSend').disabled=true;$('dSend').textContent='Skickar…';
+  try{
+    let photo=null;
+    if(photoBlob&&assets){const r=await assets.upload(photoBlob);photo=r.id}
+    const t=today(),id=slotId(c,t);
+    await db.doc('done/'+id).set({choreId:c.id,kidId:c.kidId,title:c.title,points:+c.points||0,date:t,photo,note:$('dNote').value.trim(),status:'pending',at:Date.now()});
+    $('dDone').close();
+  }catch(er){$('phHint').textContent='Det gick inte att skicka: '+(er?.message||'okänt fel')+'. Försök igen.';$('dSend').disabled=false;$('dSend').textContent='Skicka till förälder'}
+});
+
+/* ---- pin ---- */
+function askPin(){
+  if(!S.pin){who='parent';store('sysslor.who','parent');render();return}
+  $('pinIn').value='';$('pinErr').textContent='';$('dPin').showModal();
+}
+$('pinCancel').addEventListener('click',()=>$('dPin').close());
+$('fPin').addEventListener('submit',e=>{e.preventDefault();
+  if($('pinIn').value.trim()===S.pin){$('dPin').close();who='parent';store('sysslor.who','parent');render()}
+  else $('pinErr').textContent='Fel kod.';
+});
+$('swap').addEventListener('click',()=>{who=null;store('sysslor.who');render()});
+$('big').addEventListener('click',()=>$('big').close());
+
+/* ---- actions ---- */
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button,img[data-big]');if(!b)return;
+  const d=b.dataset;
+  try{
+    if(d.big){$('bigImg').src=imgSrc(d.big);$('big').showModal();return}
+    if(d.who){if(d.who==='parent')askPin();else{who=d.who;store('sysslor.who',who);render()}return}
+    if(d.tab){tab=d.tab;render();return}
+    if(d.do){const c=S.chores.find(c=>c.id===d.do);if(c)openDone(c);return}
+    if(d.undo){b.disabled=true;await db.doc('done/'+d.undo).delete();return}
+    if(d.app||d.rej){b.disabled=true;const id=d.app||d.rej;
+      await db.doc('done/'+id).update({status:d.app?'approved':'rejected',reply:($('rep_'+id)?.value||'').trim(),reviewedAt:Date.now()});return}
+    if(d.logout){await sb.auth.signOut();store('sysslor.who');location.reload();return}
+    if(d.week){const mk=monday(new Date());b.disabled=true;await db.doc('settings/main').set({...S.cfg,weeks:{...(S.cfg.weeks||{}),[mk]:d.week==='1'}});return}
+    if(d.seed){b.disabled=true;for(const k of S.kids)for(const title of['Plocka ur diskmaskinen','Gå ut med soporna'])await db.doc('chores/'+rid()).set({title,kidId:k.id,rep:'weekly',days:[],points:10,photo:true,base:true,paused:false,created:Date.now()});return}
+    if(d.pause){const c=S.chores.find(c=>c.id===d.pause);b.disabled=true;await db.doc('chores/'+c.id).update({paused:!c.paused});return}
+    if(d.del){if(b.dataset.sure){await db.doc('chores/'+d.del).delete()}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
+    if(d.delkid){if(b.dataset.sure){await db.doc('kids/'+d.delkid).delete()}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
+  }catch(er){b.disabled=false;alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
+});
+document.addEventListener('change',e=>{if(e.target.id==='cRep')$('cDaysW').hidden=e.target.value!=='days'});
+document.addEventListener('submit',async e=>{
+  const f=e.target;if(!['fChore','fKid','fPinSet'].includes(f.id))return;
+  e.preventDefault();const btn=f.querySelector('button');btn.disabled=true;
+  try{
+    if(f.id==='fKid'){const name=$('kName').value.trim();if(name){
+      const used=S.kids.map(k=>k.color);const color=COLORS.find(c=>!used.includes(c))||COLORS[S.kids.length%COLORS.length];
+      await db.doc('kids/'+rid()).set({name,color,order:S.kids.length});$('kName').value=''}}
+    if(f.id==='fChore'){
+      const title=$('cTitle').value.trim();if(!title)return;
+      const rep=$('cRep').value,days=DAYS.map((_,i)=>i).filter(i=>$('cD'+i).checked);
+      if(rep==='days'&&!days.length){alertBar('Välj minst en dag.');return}
+      const kids=$('cKid').value==='*'?S.kids.map(k=>k.id):[$('cKid').value];
+      for(const kidId of kids)await db.doc('chores/'+rid()).set({title,kidId,rep,days,points:Math.max(0,+$('cPts').value||0),photo:$('cPhoto').checked,base:$('cBase').checked,paused:false,created:Date.now()});
+      $('cTitle').value='';
+    }
+    if(f.id==='fPinSet'){const pin=$('pinNew').value.trim()||S.pin;await db.doc('settings/main').set({...S.cfg,pin,kr:Math.max(0,+$('krNew').value||0),allow:Math.max(0,+$('allowNew').value||0),sched:$('schedNew').value,anchor:$('anchorNew').value||S.cfg.anchor||''});$('pinNew').value='';alertBar('Inställningarna är sparade.')}
+  }catch(er){alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
+  finally{btn.disabled=false}
+});
+function alertBar(msg){let n=$('toast');if(!n){n=document.createElement('div');n.id='toast';n.className='note';n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;z-index:9';document.body.append(n)}
+  n.textContent=msg;clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),3500)}
+
+/* ---- data ---- */
+let draw=0;const soon=()=>{cancelAnimationFrame(draw);draw=requestAnimationFrame(()=>{
+  const a=document.activeElement;if(a&&a.matches('input,select,textarea')&&$('app').contains(a))return;render()})};
+document.addEventListener('focusout',()=>setTimeout(soon,0));
+/* ---- Supabase-koppling: samma små anrop som appen använde förut ---- */
+const CFG=window.SYSSLOR||{};
+const sb=window.supabase&&CFG.url?window.supabase.createClient(CFG.url,CFG.key):null;
+const cache={},subs={};
+const snapOf=col=>({docs:[...(cache[col]||new Map())].map(([id,data])=>({id,exists:true,data:()=>data}))});
+const emit=col=>(subs[col]||[]).forEach(f=>f(snapOf(col)));
+async function loadCol(col){
+  let q=sb.from('docs').select('id,data').eq('col',col);
+  if(col==='done'){const c=new Date();c.setDate(c.getDate()-120);q=q.gte('data->>date',ds(c))}
+  const {data,error}=await q.limit(10000);if(error)throw error;
+  cache[col]=new Map(data.map(r=>[r.id,r.data]));emit(col);
+}
+const reloadAll=()=>Promise.all(Object.keys(subs).map(loadCol)).catch(e=>alertBar('Kunde inte hämta data: '+e.message));
+function makeDb(){
+  const docRef=path=>{const [col,id]=path.split('/');return{
+    async set(data){const {error}=await sb.from('docs').upsert({col,id,data,updated_at:new Date().toISOString()});if(error)throw error;(cache[col]||(cache[col]=new Map())).set(id,data);emit(col)},
+    async update(patch){const cur=cache[col]?.get(id);if(!cur)throw new Error('Hittar inte posten');return this.set({...cur,...patch})},
+    async delete(){const {error}=await sb.from('docs').delete().eq('col',col).eq('id',id);if(error)throw error;cache[col]?.delete(id);emit(col)},
+  }};
+  const colRef=col=>({where(){return this},
+    onSnapshot(cb){(subs[col]||(subs[col]=[])).push(cb);loadCol(col).catch(e=>alertBar('Kunde inte hämta data: '+e.message));return()=>{}},
+    doc:id=>docRef(col+'/'+id)});
+  return{collection:colRef,doc:docRef};
+}
+const urls={};let urlQ=new Set(),urlT=0;
+imgSrcFn=id=>{if(urls[id])return urls[id];urlQ.add(id);clearTimeout(urlT);urlT=setTimeout(fetchUrls,30);return 'data:image/gif;base64,R0lGODlhAQABAAAAACw='};
+async function fetchUrls(){const ids=[...urlQ];urlQ=new Set();if(!ids.length)return;
+  const {data}=await sb.storage.from('photos').createSignedUrls(ids,60*60*24*7);
+  (data||[]).forEach(r=>{if(r.signedUrl)urls[r.path]=r.signedUrl});soon()}
+const makeAssets=()=>({async upload(blob){
+  const path=new Date().toISOString().slice(0,7)+'/'+crypto.randomUUID()+'.jpg';
+  const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg'});if(error)throw error;return{id:path}}});
+
+async function start(){
+  db=makeDb();assets=makeAssets();S.login=false;
+  const sub=(q,key)=>q.onSnapshot(s=>{S[key]=s.docs.map(d=>({...d.data(),id:d.id}));S.ready[key]=1;soon()});
+  sub(db.collection('kids'),'kids');
+  sub(db.collection('chores'),'chores');
+  sub(db.collection('done'),'done');
+  db.collection('settings').onSnapshot(s=>{const m=s.docs.find(d=>d.id==='main');S.cfg=m?{...m.data()}:{};S.pin=String(S.cfg.pin||'');S.kr=+S.cfg.kr||0;soon()});
+  sb.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
+    const r=p.eventType==='DELETE'?p.old:p.new;if(!r||!cache[r.col])return;
+    if(p.eventType==='DELETE')cache[r.col].delete(r.id);else cache[r.col].set(r.id,r.data);emit(r.col)}).subscribe();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reloadAll()});
+  render();
+}
+(async()=>{
+  if(!sb){err='Appen är inte kopplad till någon databas än (config.js saknas).';render();return}
+  const {data}=await sb.auth.getSession();
+  if(data.session)start();else{S.login=true;render()}
+})();
+document.addEventListener('submit',async e=>{if(e.target.id!=='fLogin')return;e.preventDefault();
+  const b=e.target.querySelector('button');b.disabled=true;$('loginErr').textContent='';
+  const {error}=await sb.auth.signInWithPassword({email:$('famEm').value.trim(),password:$('famPw').value});
+  b.disabled=false;if(error){$('loginErr').textContent='Fel e-post eller lösenord, försök igen.';return}
+  start();
+});
+render();
+}
+</script>
+</body>
+</html>
