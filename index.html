@@ -159,7 +159,7 @@ let db=null,assets=null;
 const isP=()=>who==='parent'||String(who||'').startsWith('p:');
 const parents=()=>(S.cfg.parents||[]).length?S.cfg.parents:[{id:'x',name:'Förälder',pin:S.pin}];
 const parentById=id=>parents().find(p=>p.id===id);
-const COLS=['kids','chores','done','settings','shop','menu','wishes','events','notes','turns','reminders'];
+const COLS=['kids','chores','done','settings','shop','menu','wishes','events','notes','turns','reminders','polls','votes'];
 const S={cfg:{},pin:'',ready:{}};COLS.forEach(c=>S[c]=[]);
 let who=load('sysslor.who');let tab=load('hh.tab')||'';let fam=load('hh.fam')||'shop';let err='';
 
@@ -424,10 +424,10 @@ function settingsTab(){
 /* ---------- familjen ---------- */
 const meName=()=>isP()?(parentById(who.slice(2))?.name||'Förälder'):(kidById(who)?.name||'');
 function familyView(){
-  const T=[['shop','Inköp',S.shop.filter(x=>!x.done).length],['food','Mat'],['cal','Kalender'],['board','Tavla'],['turns','Turordning']];
+  const T=[['shop','Inköp',S.shop.filter(x=>!x.done).length],['food','Mat'],['cal','Kalender'],['board','Tavla'],['vote','Omröstning',openPolls()]];
   const cur=T.some(x=>x[0]===fam)?fam:'shop';
   const sub=`<div class="tabs" role="tablist">${T.map(([id,l,n])=>`<button role="tab" aria-selected="${cur===id}" data-fam="${id}">${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('')}</div>`;
-  return sub+{shop:shopView,food:foodView,cal:calView,board:boardView,turns:turnsView}[cur]();
+  return sub+{shop:shopView,food:foodView,cal:calView,board:boardView,vote:pollView}[cur]();
 }
 function shopView(){
   const items=S.shop.slice().sort((a,b)=>(a.done?1:0)-(b.done?1:0)||a.at-b.at);
@@ -441,7 +441,7 @@ function foodView(){
   const m=id=>S.menu.find(x=>x.id===id);
   const wishes=S.wishes.slice().sort((a,b)=>a.at-b.at);
   const tt=S.turns.find(x=>x.id==='dinner');const chooser=tt&&kidById((tt.order||[])[tt.idx||0]);
-  return `${chooser?`<div class="note">Den här veckan väljer <b>${esc(chooser.name)}</b> en middag.</div>`:''}
+  return `
   <h2>Veckans matsedel</h2><div class="card">${days.map(d=>{const x=m(d);return `<div class="day ${d===t?'today':''}"><b>${esc(fmtDate(d))}</b><input data-menu="${d}" value="${esc(x?.dish||'')}" placeholder="Middag" maxlength="60" aria-label="Middag ${esc(fmtDate(d))}"></div>`}).join('')}</div>
   <h3>Lägg ingredienser i inköpslistan</h3>
   <form id="fIng" class="row"><textarea id="ingText" rows="2" placeholder="En sak per rad, eller med komma" style="flex:1 1 220px"></textarea><button class="pri">Lägg till</button></form>
@@ -466,6 +466,24 @@ function boardView(){
   const posts=S.notes.slice().sort((a,b)=>b.at-a.at).slice(0,40);
   return `<form class="row" id="fNote"><input id="nText" required maxlength="200" placeholder="Skriv ett meddelande till familjen" style="flex:1 1 220px"><button class="pri">Sätt upp</button></form>
   <div style="margin-top:12px">${posts.map(p=>`<div class="post"><div>${esc(p.text)}</div><div class="row small muted" style="justify-content:space-between"><span>${esc(p.by||'')} · ${new Date(p.at).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'numeric'})} ${new Date(p.at).toTimeString().slice(0,5)}</span>${isP()||p.by===meName()?`<button class="x" data-rmnote="${esc(p.id)}">Ta bort</button>`:''}</div></div>`).join('')||'<p class="muted">Tavlan är tom.</p>'}</div>`;
+}
+const meKey=()=>isP()?who:who;
+const nameOf=key=>String(key).startsWith('p:')||key==='parent'?(parentById(String(key).slice(2))?.name||'Förälder'):(kidById(key)?.name||'?');
+const openPolls=()=>S.polls.filter(p=>!p.closed&&!S.votes.some(v=>v.poll===p.id&&v.voter===who)).length;
+function pollView(){
+  const list=S.polls.slice().sort((a,b)=>(a.closed?1:0)-(b.closed?1:0)||b.at-a.at);
+  return `<form class="card" id="fPoll" style="display:grid;gap:10px"><label class="lbl">Förslag eller fråga<input id="pQ" required maxlength="80" placeholder="T.ex. Vad ska vi laga i helgen?"></label>
+  <label class="lbl">Alternativ, ett per rad<textarea id="pOpts" rows="3" required placeholder="Pizza&#10;Tacos&#10;Lasagne"></textarea></label><button class="pri">Starta omröstning</button></form>
+  ${list.map(p=>{const vs=S.votes.filter(v=>v.poll===p.id);const mine=vs.find(v=>v.voter===who);const tot=vs.length||1;
+    const max=Math.max(0,...p.options.map((_,i)=>vs.filter(v=>v.opt===i).length));
+    return `<div class="card" style="margin-top:14px"><h3 style="margin-top:0">${esc(p.q)}</h3><div class="small muted">Av ${esc(p.by||'')}${p.closed?' · avslutad':''} · ${vs.length} ${vs.length===1?'röst':'röster'}</div>
+    <div style="display:grid;gap:8px;margin-top:10px">${p.options.map((o,i)=>{const n=vs.filter(v=>v.opt===i).length;const who_=vs.filter(v=>v.opt===i).map(v=>nameOf(v.voter)).join(', ');
+      return `<button class="ghost" style="text-align:left;position:relative;overflow:hidden;${mine?.opt===i?'border-color:var(--coral);border-width:3px':''}" data-vote="${esc(p.id)}" data-opt="${i}" ${p.closed?'disabled':''}>
+      <span style="position:absolute;inset:0 auto 0 0;width:${Math.round(n/tot*100)}%;background:${n&&n===max?'var(--gold)':'var(--soft)'};opacity:.7"></span>
+      <span style="position:relative;display:flex;justify-content:space-between;gap:8px"><span>${mine?.opt===i?'✓ ':''}${esc(o)}</span><span>${n}</span></span>
+      ${who_?`<span class="small" style="position:relative;display:block;font-weight:600">${esc(who_)}</span>`:''}</button>`}).join('')}</div>
+    ${isP()||p.byKey===who?`<div class="row" style="margin-top:10px">${p.closed?'':`<button class="x" data-closepoll="${esc(p.id)}">Avsluta</button>`}<button class="x" data-rmpoll="${esc(p.id)}">Ta bort</button></div>`:''}</div>`}).join('')||'<p class="muted" style="margin-top:12px">Inga omröstningar än.</p>'}
+  <p class="small muted">Tryck på ett alternativ för att rösta. Du kan ändra din röst så länge omröstningen pågår.</p>`;
 }
 function turnsView(){
   const list=S.turns.slice().sort((a,b)=>(a.created||0)-(b.created||0));
@@ -546,6 +564,10 @@ document.addEventListener('click',async e=>{
       await db.doc('done/'+id).update({status:d.app?'approved':'rejected',reply:($('rep_'+id)?.value||'').trim(),reviewedAt:Date.now(),reviewedBy:meName()});if(d.app)confetti();return}
     if(d.ppin){const pin=$('ppin_'+d.ppin).value.trim();await setCfg({parents:(S.cfg.parents||[]).map(p=>p.id===d.ppin?{...p,pin}:p)});alertBar('Koden är sparad.');return}
     if(d.rmpar){if(b.dataset.sure){await setCfg({parents:(S.cfg.parents||[]).filter(p=>p.id!==d.rmpar)})}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
+    if(d.vote){const id=d.vote+'__'+String(who).replace(/[^A-Za-z0-9_.~:@+-]/g,'');const cur=S.votes.find(v=>v.id===id);
+      if(cur&&cur.opt===+d.opt)await db.doc('votes/'+id).delete();else await db.doc('votes/'+id).set({poll:d.vote,voter:who,opt:+d.opt,at:Date.now()});return}
+    if(d.closepoll){await db.doc('polls/'+d.closepoll).update({closed:true});return}
+    if(d.rmpoll){if(b.dataset.sure){for(const v of S.votes.filter(v=>v.poll===d.rmpoll))await db.doc('votes/'+v.id).delete();await db.doc('polls/'+d.rmpoll).delete()}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
     if(d.pause){const c=S.chores.find(c=>c.id===d.pause);b.disabled=true;await db.doc('chores/'+c.id).update({paused:!c.paused});return}
     if(d.logout){await sb.auth.signOut();store('sysslor.who');location.reload();return}
     if(d.week){b.disabled=true;await setCfg({weeks:{...(S.cfg.weeks||{}),[monday(new Date())]:d.week==='1'}});return}
@@ -577,12 +599,13 @@ document.addEventListener('change',async e=>{
     if(d.kidphoto&&el.files[0]){alertBar('Laddar upp foto…');const blob=await shrink(el.files[0],400,true);const {id}=await assets.upload(blob);await db.doc('kids/'+d.kidphoto).update({photo:id});alertBar('Fotot är sparat.')}
   }catch(er){alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
 });
-const FORMS=['fPar','fChore','fKid','fPinSet','fShop','fWish','fEv','fNote','fTurn','fRem','fIng'];
+const FORMS=['fPoll','fPar','fChore','fKid','fPinSet','fShop','fWish','fEv','fNote','fTurn','fRem','fIng'];
 document.addEventListener('submit',async e=>{
   const f=e.target;if(!FORMS.includes(f.id))return;
   e.preventDefault();const btn=f.querySelector('button');btn.disabled=true;
   const v=i=>$(i).value.trim(),now=Date.now(),by=meName();
   try{
+    if(f.id==='fPoll'){const options=$('pOpts').value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,10);if(options.length<2){alertBar('Skriv minst två alternativ.');return}await db.doc('polls/'+rid()).set({q:v('pQ'),options,by,byKey:who,at:now,closed:false});$('pQ').value='';$('pOpts').value=''}
     if(f.id==='fPar'){await setCfg({parents:[...(S.cfg.parents||[]),{id:rid(),name:v('parName'),pin:v('parPin')}]});$('parName').value='';$('parPin').value=''}
     if(f.id==='fKid'){const name=v('kName');if(name){
       const used=S.kids.map(k=>k.color);const color=COLORS.find(c=>!used.includes(c))||COLORS[S.kids.length%COLORS.length];
