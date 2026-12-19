@@ -36,8 +36,10 @@ h2{font-size:28px;line-height:1.1;margin:24px 0 10px;color:var(--ink);text-shado
 h3{font-size:20px;line-height:1.2;margin:16px 0 6px}
 .muted{color:var(--mute)}.small{font-size:14px}
 .card{background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:5px 5px 0 var(--line);padding:14px}
-#bgfx{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center 20%;pointer-events:none}
-#bgfx::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,16,48,.15),rgba(8,16,48,.35))}
+#bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0d1f5c}
+#bgfx::before{content:"";position:absolute;inset:-40px;background:var(--bgi) center/cover;filter:blur(18px) brightness(.7)}
+#bgfx::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,16,48,.15),rgba(8,16,48,.35)),var(--bgi) center 20%/cover no-repeat}
+@media (max-aspect-ratio:1/1){#bgfx::after{background:linear-gradient(rgba(8,16,48,.15),rgba(8,16,48,.35)),var(--bgi) center 40%/contain no-repeat}}
 #bgfx[hidden]{display:none}
 body.hasbg #app>h2,body.hasbg #app>p,body.hasbg #app>div>h2,body.hasbg #app>div>p{width:fit-content;max-width:100%;box-sizing:border-box;background:light-dark(rgba(255,255,255,.92),rgba(20,30,70,.92));padding:5px 12px;border:3px solid var(--line);border-radius:12px;box-shadow:3px 3px 0 var(--line);text-shadow:none}
 body.hasbg #app>p,body.hasbg #app>div>p{border-width:2px;box-shadow:none}
@@ -290,7 +292,7 @@ const imgSrc=id=>imgSrcFn(id);let imgSrcFn=()=>'';
 function setBg(){
   const el=$('bgfx'),u=db&&S.cfg.bg?imgSrc(S.cfg.bg):'';const real=u&&!u.startsWith('data:');
   el.hidden=!real;document.body.classList.toggle('hasbg',!!real);
-  if(real&&el.dataset.u!==u){el.dataset.u=u;el.style.backgroundImage=`url("${u.replace(/"/g,'%22')}")`}
+  if(real&&el.dataset.u!==u){el.dataset.u=u;el.style.setProperty('--bgi',`url("${u.replace(/"/g,'%22')}")`)}
 }
 function render(){
   try{setBg()}catch{}
