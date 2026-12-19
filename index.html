@@ -142,7 +142,7 @@ label.btn{display:inline-grid;place-items:center;min-height:44px;padding:8px 14p
 <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="dCancel">Avbryt</button><button class="pri" id="dSend">Skicka till förälder</button></div>
 </form></dialog>
 
-<dialog id="dImg"><div class="sc"><img id="imgBig" alt="Schema i full storlek"></div><div class="row"><span class="small muted">Tryck på bilden för att zooma</span><button type="button" class="pri" id="imgClose">Stäng</button></div></dialog>
+<dialog id="dImg"><div class="sc"><img id="imgBig" alt="Bild i full storlek"></div><div class="row"><span class="small muted">Tryck på bilden för att zooma</span><button type="button" class="pri" id="imgClose">Stäng</button></div></dialog>
 <dialog id="dPin"><form method="dialog" id="fPin">
 <h3 id="pinH">Föräldraläge</h3><p class="muted small" id="pinP">Skriv föräldrakoden.</p>
 <input id="pinIn" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Föräldrakod">
@@ -600,7 +600,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button,img[data-big]');if(!b)return;
   const d=b.dataset;
   try{
-    if(d.big){$('bigImg').src=imgSrc(d.big);$('big').showModal();return}
+    if(d.big){const im=$('imgBig');im.src=imgSrc(d.big);$('dImg').classList.remove('zoom');$('dImg').showModal();return}
     if(d.who){if(d.who.startsWith('p:'))askPin(d.who.slice(2));else{who=d.who;store('sysslor.who',who);render()}return}
     if(d.tab){tab=d.tab;store('hh.tab',tab);render();return}
     if(d.fam){fam=d.fam;store('hh.fam',fam);render();return}
@@ -619,7 +619,6 @@ document.addEventListener('click',async e=>{
     if(d.week){b.disabled=true;await setCfg({weeks:{...(S.cfg.weeks||{}),[monday(new Date())]:d.week==='1'}});return}
     if(d.seed){b.disabled=true;await seed(d.seed);return}
     if(d.nobg){if(b.dataset.sure){const old=S.cfg.bg;await setCfg({bg:null});if(old)assets.remove(old)}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
-    if(d.big){const im=$('imgBig');im.src=imgSrc(d.big);$('dImg').classList.remove('zoom');$('dImg').showModal();return}
     if(d.rmsched){if(b.dataset.sure){const k=kidById(d.rmsched),L=(k.sched||[]).slice(),[x]=L.splice(+d.i,1);await db.doc('kids/'+k.id).update({sched:L});if(x)assets.remove(x.id)}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
     if(d.nophoto){await db.doc('kids/'+d.nophoto).update({photo:null});return}
     if(d.turn){const x=S.turns.find(t=>t.id===d.turn);const n=Math.max(1,(x.order||[]).length);await db.doc('turns/'+x.id).update({idx:((x.idx||0)+1)%n});return}
