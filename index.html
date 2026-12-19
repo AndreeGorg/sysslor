@@ -96,6 +96,13 @@ form.grid label,.lbl{font-weight:800;font-size:14px;display:grid;gap:4px}
 .medal{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font-weight:900;font-size:13px;border:2px solid var(--gold);background:#ffc83d22}
 .medal.off{opacity:.45;border-style:dashed}
 .remind{background:var(--gold);color:var(--goldInk);border:3px solid var(--line);border-radius:8px;padding:10px 14px;font-weight:900;margin:0 0 12px;box-shadow:4px 4px 0 var(--line)}
+#dImg{width:calc(100vw - 16px);max-width:1100px;height:calc(100dvh - 16px);max-height:none;padding:0;overflow:hidden}
+#dImg .sc{width:100%;height:calc(100% - 52px);overflow:auto;background:#fff}
+#dImg img{display:block;width:100%;cursor:zoom-in}#dImg.zoom img{width:250%;max-width:none;cursor:zoom-out}
+#dImg .row{padding:8px;justify-content:space-between;align-items:center}
+.sched{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.sched figure{margin:0;display:flex;flex-direction:column;gap:4px;align-items:center}
+.sched img{width:140px;height:100px;object-fit:cover;border:3px solid var(--line);border-radius:10px;cursor:zoom-in;background:#fff}
 dialog{border:3px solid var(--line);border-radius:18px;padding:20px;width:min(460px,calc(100vw - 24px));background:var(--card);color:var(--ink);box-shadow:6px 6px 0 var(--line)}
 dialog::backdrop{background:#000a}
 dialog h3{margin:0 0 12px}
@@ -135,6 +142,7 @@ label.btn{display:inline-grid;place-items:center;min-height:44px;padding:8px 14p
 <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="dCancel">Avbryt</button><button class="pri" id="dSend">Skicka till förälder</button></div>
 </form></dialog>
 
+<dialog id="dImg"><div class="sc"><img id="imgBig" alt="Schema i full storlek"></div><div class="row"><span class="small muted">Tryck på bilden för att zooma</span><button type="button" class="pri" id="imgClose">Stäng</button></div></dialog>
 <dialog id="dPin"><form method="dialog" id="fPin">
 <h3 id="pinH">Föräldraläge</h3><p class="muted small" id="pinP">Skriv föräldrakoden.</p>
 <input id="pinIn" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Föräldrakod">
@@ -446,10 +454,16 @@ function settingsTab(){
 /* ---------- familjen ---------- */
 const meName=()=>isP()?(parentById(who.slice(2))?.name||'Förälder'):(kidById(who)?.name||'');
 function familyView(){
-  const T=[['shop','Inköp',S.shop.filter(x=>!x.done).length],['food','Mat'],['cal','Kalender'],['board','Tavla'],['vote','Omröstning',openPolls()]];
+  const T=[['shop','Inköp',S.shop.filter(x=>!x.done).length],['food','Mat'],['cal','Kalender'],['board','Tavla'],['vote','Omröstning',openPolls()],['sched','Scheman']];
   const cur=T.some(x=>x[0]===fam)?fam:'shop';
   const sub=`<div class="tabs" role="tablist">${T.map(([id,l,n])=>`<button role="tab" aria-selected="${cur===id}" data-fam="${id}">${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('')}</div>`;
-  return sub+{shop:shopView,food:foodView,cal:calView,board:boardView,vote:pollView}[cur]();
+  return sub+{shop:shopView,food:foodView,cal:calView,board:boardView,vote:pollView,sched:schedView}[cur]();
+}
+function schedView(){
+  return `<p class="small muted" style="margin-top:12px">Fota ditt skolschema så har hela familjen allas scheman samlat. Tryck på ett schema för att se det stort.</p>
+  <div class="list">${kidsSorted().map(k=>{const L=k.sched||[],mine=isP()||who===k.id;
+  return `<div class="card"><div class="row" style="align-items:center;gap:12px">${av(k)}<b style="flex:1;font-size:20px">${esc(k.name)}</b>${mine?`<label class="btn">${L.length?'Lägg till sida':'Fota schema'}<input type="file" accept="image/*" multiple data-schedup="${esc(k.id)}"></label>`:''}</div>
+  ${L.length?`<div class="sched">${L.map((x,i)=>`<figure><img src="${esc(imgSrc(x.id))}" data-big="${esc(x.id)}" alt="Schema ${i+1} för ${esc(k.name)}">${mine?`<button class="x" data-rmsched="${esc(k.id)}" data-i="${i}">Ta bort</button>`:''}</figure>`).join('')}</div>`:'<p class="small muted" style="margin:8px 0 0">Inget schema än.</p>'}</div>`}).join('')}</div>`;
 }
 function shopView(){
   const items=S.shop.slice().sort((a,b)=>(a.done?1:0)-(b.done?1:0)||a.at-b.at);
@@ -568,6 +582,8 @@ function askSwap(){
   pinFor='*';$('pinH').textContent='Byta hjälte?';$('pinP').textContent='Den här telefonen är låst till '+meName()+'. En förälder behöver skriva sin kod för att byta.';
   $('pinIn').value='';$('pinErr').textContent='';$('dPin').showModal();
 }
+$('imgClose').addEventListener('click',()=>$('dImg').close());
+$('imgBig').addEventListener('click',()=>$('dImg').classList.toggle('zoom'));
 $('pinCancel').addEventListener('click',()=>$('dPin').close());
 $('fPin').addEventListener('submit',e=>{e.preventDefault();
   const v=$('pinIn').value.trim();
@@ -603,6 +619,8 @@ document.addEventListener('click',async e=>{
     if(d.week){b.disabled=true;await setCfg({weeks:{...(S.cfg.weeks||{}),[monday(new Date())]:d.week==='1'}});return}
     if(d.seed){b.disabled=true;await seed(d.seed);return}
     if(d.nobg){if(b.dataset.sure){const old=S.cfg.bg;await setCfg({bg:null});if(old)assets.remove(old)}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
+    if(d.big){const im=$('imgBig');im.src=imgSrc(d.big);$('dImg').classList.remove('zoom');$('dImg').showModal();return}
+    if(d.rmsched){if(b.dataset.sure){const k=kidById(d.rmsched),L=(k.sched||[]).slice(),[x]=L.splice(+d.i,1);await db.doc('kids/'+k.id).update({sched:L});if(x)assets.remove(x.id)}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
     if(d.nophoto){await db.doc('kids/'+d.nophoto).update({photo:null});return}
     if(d.turn){const x=S.turns.find(t=>t.id===d.turn);const n=Math.max(1,(x.order||[]).length);await db.doc('turns/'+x.id).update({idx:((x.idx||0)+1)%n});return}
     if(d.clearshop){for(const x of S.shop.filter(x=>x.done))await db.doc('shop/'+x.id).delete();return}
@@ -628,6 +646,7 @@ document.addEventListener('change',async e=>{
     if(d.menu!==undefined){await db.doc('menu/'+d.menu).set({dish:el.value.trim(),by:meName()});return}
     if(d.wishday){const w=S.wishes.find(x=>x.id===d.wishday);if(w&&el.value){await db.doc('menu/'+el.value).set({dish:w.dish,by:w.by||''});await db.doc('wishes/'+w.id).delete()}return}
     if(d.bgup&&el.files[0]){alertBar('Laddar upp bilden…');const blob=await shrink(el.files[0],1600);const old=S.cfg.bg;const {id}=await assets.upload(blob);await setCfg({bg:id});if(old)assets.remove?.(old);alertBar('Startbilden är sparad.')}
+    if(d.schedup&&el.files.length){alertBar('Laddar upp schemat…');const add=[];for(const f of el.files){const blob=await shrink(f,2200);const {id}=await assets.upload(blob);add.push({id,at:Date.now()})}const k=kidById(d.schedup);await db.doc('kids/'+k.id).update({sched:[...(k.sched||[]),...add]});alertBar('Schemat är sparat.')}
     if(d.kidphoto&&el.files[0]){alertBar('Laddar upp foto…');const blob=await shrink(el.files[0],400,true);const {id}=await assets.upload(blob);await db.doc('kids/'+d.kidphoto).update({photo:id});alertBar('Fotot är sparat.')}
   }catch(er){alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
 });
