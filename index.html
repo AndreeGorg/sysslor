@@ -36,6 +36,9 @@ h2{font-size:28px;line-height:1.1;margin:24px 0 10px;color:var(--ink);text-shado
 h3{font-size:20px;line-height:1.2;margin:16px 0 6px}
 .muted{color:var(--mute)}.small{font-size:14px}
 .card{background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:5px 5px 0 var(--line);padding:14px}
+#bgfx{position:fixed;inset:-30px;z-index:-1;background-size:cover;background-position:center 25%;filter:blur(14px) brightness(.75);pointer-events:none}
+.groupimg{display:block;width:100%;max-width:640px;margin:16px auto 4px;aspect-ratio:1;object-fit:cover;border:4px solid var(--line);border-radius:18px;box-shadow:6px 6px 0 var(--line);background:var(--night)}
+.hasbg h2.whoh{display:inline-block;background:var(--card,#fff);padding:6px 14px;border:3px solid var(--line);border-radius:12px;box-shadow:4px 4px 0 var(--line)}
 .who{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;margin-top:8px}
 .who button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px;font:26px Bangers,sans-serif;letter-spacing:.04em;border-radius:18px;box-shadow:5px 5px 0 var(--line)}
 .who button .av{width:110px;height:110px}
@@ -295,7 +298,8 @@ function render(){
   app.innerHTML='<p class="muted">Laddar…</p>';
 }
 function whoView(){
-  return `<h2>Vilken hjälte är du?</h2>
+  const bg=S.cfg.bg?imgSrc(S.cfg.bg):'';
+  return `${bg?`<div id="bgfx" style="background-image:url('${esc(bg)}')"></div><img class="groupimg" src="${esc(bg)}" alt="Familjen som superhjältar">`:''}<div class="${bg?'hasbg':''}"><h2 class="whoh">Vilken hjälte är du?</h2></div>
   ${!S.kids.length&&S.ready.kids?'<p class="muted">Inga hjältar tillagda än. Tryck på Förälder och lägg till barnen under fliken Barn.</p>':''}
   <div class="who">${kidsSorted().map(k=>`<button data-who="${esc(k.id)}">${av(k)}${esc(k.name)}</button>`).join('')}
   ${parents().map(p=>`<button data-who="p:${esc(p.id)}"><span class="av" style="background:var(--night);color:var(--gold);font:44px Bangers,sans-serif">${esc((p.name||'F').trim()[0]||'F').toUpperCase()}</span>${esc(p.name)}</button>`).join('')}</div>`;
@@ -406,6 +410,8 @@ function settingsTab(){
   <label>Bonus vid 12 veckor i rad (kr)<input id="b12New" type="number" min="0" inputmode="decimal" value="${esc(S.cfg.b12||'')}"></label>
   <button class="pri">Spara</button></form>
   <p class="small muted">Veckorna räknas fredag till fredag. Nu: ${present(today())?'barnen är hos dig':'barnen är inte hos dig'}. Nästa period hos dig börjar fredag ${esc(fmtDate(nx))}. En enskild vecka ändras under Översikt.</p>
+  <h2>Startbild</h2>
+  <div class="card chore">${S.cfg.bg?`<img src="${esc(imgSrc(S.cfg.bg))}" alt="Nuvarande startbild" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:3px solid var(--line)">`:''}<div class="t"><b>Familjebild på startsidan</b><span class="small muted">${S.cfg.bg?'Visas när man väljer hjälte.':'Ingen bild än.'} Bara inloggade i familjen ser den.</span></div><label class="btn">${S.cfg.bg?'Byt bild':'Lägg till bild'}<input type="file" accept="image/*" data-bgup="1"></label>${S.cfg.bg?'<button class="ghost" data-nobg="1">Ta bort</button>':''}</div>
   <h2>Föräldrar</h2>
   <div class="card">${(S.cfg.parents||[]).map(p=>`<div class="item"><div class="t"><b>${esc(p.name)}</b><div class="small muted">${p.pin?'Har egen kod':'Ingen kod än'}</div></div><input id="ppin_${esc(p.id)}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ny kod" aria-label="Ny kod för ${esc(p.name)}" style="width:7.5em"><button class="x" data-ppin="${esc(p.id)}">Spara kod</button><button class="x" data-rmpar="${esc(p.id)}">Ta bort</button></div>`).join('')||'<p class="muted">Lägg till båda föräldrarna, med var sin kod.</p>'}</div>
   <form class="grid card" id="fPar" style="margin-top:12px"><label>Förälderns namn<input id="parName" required maxlength="20" placeholder="T.ex. Pappa"></label><label>Egen kod (siffror)<input id="parPin" inputmode="numeric" maxlength="8" autocomplete="off"></label><button class="pri">Lägg till förälder</button></form>
@@ -572,6 +578,7 @@ document.addEventListener('click',async e=>{
     if(d.logout){await sb.auth.signOut();store('sysslor.who');location.reload();return}
     if(d.week){b.disabled=true;await setCfg({weeks:{...(S.cfg.weeks||{}),[monday(new Date())]:d.week==='1'}});return}
     if(d.seed){b.disabled=true;await seed(d.seed);return}
+    if(d.nobg){if(b.dataset.sure){const old=S.cfg.bg;await setCfg({bg:null});if(old)assets.remove(old)}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
     if(d.nophoto){await db.doc('kids/'+d.nophoto).update({photo:null});return}
     if(d.turn){const x=S.turns.find(t=>t.id===d.turn);const n=Math.max(1,(x.order||[]).length);await db.doc('turns/'+x.id).update({idx:((x.idx||0)+1)%n});return}
     if(d.clearshop){for(const x of S.shop.filter(x=>x.done))await db.doc('shop/'+x.id).delete();return}
@@ -596,6 +603,7 @@ document.addEventListener('change',async e=>{
     if(d.shop){await db.doc('shop/'+d.shop).update({done:el.checked});return}
     if(d.menu!==undefined){await db.doc('menu/'+d.menu).set({dish:el.value.trim(),by:meName()});return}
     if(d.wishday){const w=S.wishes.find(x=>x.id===d.wishday);if(w&&el.value){await db.doc('menu/'+el.value).set({dish:w.dish,by:w.by||''});await db.doc('wishes/'+w.id).delete()}return}
+    if(d.bgup&&el.files[0]){alertBar('Laddar upp bilden…');const blob=await shrink(el.files[0],1600);const old=S.cfg.bg;const {id}=await assets.upload(blob);await setCfg({bg:id});if(old)assets.remove?.(old);alertBar('Startbilden är sparad.')}
     if(d.kidphoto&&el.files[0]){alertBar('Laddar upp foto…');const blob=await shrink(el.files[0],400,true);const {id}=await assets.upload(blob);await db.doc('kids/'+d.kidphoto).update({photo:id});alertBar('Fotot är sparat.')}
   }catch(er){alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
 });
@@ -660,7 +668,8 @@ async function fetchUrls(){const ids=[...urlQ];urlQ=new Set();if(!ids.length)ret
   (data||[]).forEach(r=>{if(r.signedUrl)urls[r.path]=r.signedUrl});soon()}
 const makeAssets=()=>({async upload(blob){
   const path=new Date().toISOString().slice(0,7)+'/'+crypto.randomUUID()+'.jpg';
-  const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg'});if(error)throw error;return{id:path}}});
+  const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg'});if(error)throw error;return{id:path}},
+  async remove(path){await sb.storage.from('photos').remove([path])}});
 async function start(){
   db={doc:docRef};assets=makeAssets();S.login=false;
   for(const col of COLS){(subs[col]||(subs[col]=[])).push(docs=>{
