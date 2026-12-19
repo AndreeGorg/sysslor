@@ -39,7 +39,10 @@ h3{font-size:20px;line-height:1.2;margin:16px 0 6px}
 #bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0d1f5c}
 #bgfx::before{content:"";position:absolute;inset:-40px;background:var(--bgi) center/cover;filter:blur(18px) brightness(.7)}
 #bgfx::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,16,48,.15),rgba(8,16,48,.35)),var(--bgi) center 20%/cover no-repeat}
-@media (max-aspect-ratio:1/1){#bgfx::after{background:linear-gradient(rgba(8,16,48,.15),rgba(8,16,48,.35)),var(--bgi) center 40%/contain no-repeat}}
+@media (max-aspect-ratio:1/1){
+#bgfx{background:linear-gradient(#0a46a2 0,#0a46a2 calc(50% - 60vw),#1c2f6b calc(50% + 72vw),#142456 100%)}
+#bgfx::before{display:none}
+#bgfx::after{background:linear-gradient(rgba(8,16,48,.12),rgba(8,16,48,.3)),linear-gradient(#0a46a2 calc(50% - 72vw),transparent calc(50% - 58vw),transparent calc(50% + 50vw),#1c2f6b calc(50% + 72.5vw)),var(--bgi) center/145vw auto no-repeat}}
 #bgfx[hidden]{display:none}
 body.hasbg #app>h2,body.hasbg #app>p,body.hasbg #app>div>h2,body.hasbg #app>div>p{width:fit-content;max-width:100%;box-sizing:border-box;background:light-dark(rgba(255,255,255,.92),rgba(20,30,70,.92));padding:5px 12px;border:3px solid var(--line);border-radius:12px;box-shadow:3px 3px 0 var(--line);text-shadow:none}
 body.hasbg #app>p,body.hasbg #app>div>p{border-width:2px;box-shadow:none}
