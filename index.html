@@ -561,7 +561,7 @@ document.addEventListener('submit',async e=>{
     if(f.id==='fTurn'){await db.doc('turns/'+rid()).set({title:v('tText'),order:kidsSorted().map(k=>k.id),idx:0,created:now});$('tText').value=''}
     if(f.id==='fRem'){await db.doc('reminders/'+rid()).set({text:v('rText'),kidId:$('rKid').value,time:$('rTime').value,days:DAYS.map((_,i)=>i).filter(i=>$('rD'+i).checked),at:now});$('rText').value=''}
   }catch(er){alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
-  finally{btn.disabled=false}
+  finally{btn.disabled=false;const fid=document.activeElement?.id;render();if(fid&&$(fid))$(fid).focus()}
 });
 function alertBar(msg){let n=$('toast');if(!n){n=document.createElement('div');n.id='toast';n.className='note';n.setAttribute('role','status');document.body.append(n)}
   n.textContent=msg;clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),3500)}
