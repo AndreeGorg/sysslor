@@ -41,6 +41,11 @@ h3{font-size:20px;line-height:1.2;margin:16px 0 6px}
 .who button .av{width:110px;height:110px}
 .av{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:32px;object-fit:cover;flex:none;border:3px solid var(--line);background:#bfe9fb;overflow:hidden}
 .av.sm{width:48px;height:48px}
+.hp{position:relative;display:block}.hp svg{position:absolute;inset:0;width:100%;height:100%}
+.hp img{position:absolute;left:19%;top:7%;width:62%;height:62%;border-radius:50%;object-fit:cover;border:3px solid #14224f;background:#fff}
+.hp .emb{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:24%;height:24%;border-radius:50%;background:#fff;border:2px solid #14224f;display:grid;place-items:center;font:400 max(11px,1.1em)/1 Bangers,sans-serif;font-size:max(10px,calc(100% - 4px))}
+.hp .pow{position:absolute;right:2%;top:4%;font:normal 400 14px/1 Bangers,sans-serif;color:#e8323c;background:#fff;border:2px solid #14224f;border-radius:6px;padding:2px 4px 0;transform:rotate(12deg)}
+.av.sm .pow{display:none}.av.sm .emb{display:none}
 .hero{background:linear-gradient(160deg,#3157b8,#1c2f6b);color:#fff;margin:-4px 0 14px;padding:18px 16px 20px;border:4px solid var(--line);border-radius:20px;box-shadow:6px 6px 0 var(--line)}
 .hero .in{max-width:960px;margin:auto;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .hero h2{margin:0 0 4px;font-size:34px;color:var(--gold);text-shadow:3px 3px 0 var(--line)}
@@ -151,6 +156,9 @@ const fmtDate=s=>{const d=parse(s);return DAYS[wd(d)]+' '+d.getDate()+'/'+(d.get
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 let db=null,assets=null;
+const isP=()=>who==='parent'||String(who||'').startsWith('p:');
+const parents=()=>(S.cfg.parents||[]).length?S.cfg.parents:[{id:'x',name:'Förälder',pin:S.pin}];
+const parentById=id=>parents().find(p=>p.id===id);
 const COLS=['kids','chores','done','settings','shop','menu','wishes','events','notes','turns','reminders'];
 const S={cfg:{},pin:'',ready:{}};COLS.forEach(c=>S[c]=[]);
 let who=load('sysslor.who');let tab=load('hh.tab')||'';let fam=load('hh.fam')||'shop';let err='';
@@ -163,6 +171,14 @@ const SKIN=['#ffd9b8','#f1c09a','#d99a6c','#a86f45','#7a4a2a'];
 const HAIR=['#2b1a10','#5a3418','#a0522d','#e8b04a','#1a1a2e','#c0392b'];
 const CAPE=['#e8323c','#ffd23f','#2a5bd7','#7d3cd8','#10a37f','#ff7a1a'];
 const RAYS=Array.from({length:10},(_,i)=>{const a=i*.628;return `<path d="M50 40 L${(50+80*Math.cos(a)).toFixed(1)} ${(40+80*Math.sin(a)).toFixed(1)} L${(50+80*Math.cos(a+.25)).toFixed(1)} ${(40+80*Math.sin(a+.25)).toFixed(1)}Z"/>`}).join('');
+function photoHero(k,cls){
+  let h=hash(k.id+'|'+k.name);const nx=()=>(h=Math.imul(h^(h>>>13),2654435761)>>>0);
+  const suit=COLORS.includes(k.color)?k.color:COLORS[h%COLORS.length];nx();nx();let cape=CAPE[nx()%CAPE.length];if(cape===suit)cape='#ffd23f';
+  const ini=esc((k.name||'?').trim()[0]||'?').toUpperCase();
+  return `<span class="av hp ${cls}"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#ffd23f"/><g opacity=".7" fill="#fff">${RAYS}</g>
+  <path d="M14 104 Q16 70 50 66 Q84 70 86 104Z" fill="${cape}" stroke="#14224f" stroke-width="2.5"/><path d="M26 104 Q28 76 50 74 Q72 76 74 104Z" fill="${suit}" stroke="#14224f" stroke-width="2.5"/></svg>
+  <img src="${imgSrc(k.photo)}" alt=""><b class="emb" style="color:${suit}">${ini}</b><i class="pow">POW!</i></span>`;
+}
 function heroSvg(k){
   let h=hash(k.id+'|'+k.name);const nx=()=>(h=Math.imul(h^(h>>>13),2654435761)>>>0);
   const suit=COLORS.includes(k.color)?k.color:COLORS[h%COLORS.length];
@@ -185,7 +201,7 @@ function heroSvg(k){
   <path d="M42 52 Q50 59 58 52" fill="none" stroke="#14224f" stroke-width="2.5" stroke-linecap="round"/>
   <circle cx="33" cy="51" r="3" fill="#ff8a8a" opacity=".55"/><circle cx="67" cy="51" r="3" fill="#ff8a8a" opacity=".55"/></svg>`;
 }
-const av=(k,cls='')=>k.photo?`<img class="av ${cls}" src="${imgSrc(k.photo)}" alt="">`:`<span class="av ${cls}" style="padding:0">${heroSvg(k)}</span>`;
+const av=(k,cls='')=>k.photo?photoHero(k,cls):`<span class="av ${cls}" style="padding:0">${heroSvg(k)}</span>`;
 
 /* ---------- konfetti ---------- */
 function confetti(){
@@ -267,14 +283,14 @@ const imgSrc=id=>imgSrcFn(id);let imgSrcFn=()=>'';
 /* ---------- vyer ---------- */
 function render(){
   const app=$('app');
-  const k=who&&who!=='parent'?kidById(who):null;
-  if(who&&who!=='parent'&&!k&&S.ready.kids)who=null;
+  const k=who&&!isP()?kidById(who):null;
+  if(who&&!isP()&&!k&&S.ready.kids)who=null;
   $('swap').hidden=!who;
-  $('me').textContent=who==='parent'?'Förälder':(k?k.name:'');
+  $('me').textContent=isP()?meName():(k?k.name:'');
   if(S.login)return app.innerHTML=`<h2>Logga in</h2><form class="grid card" id="fLogin"><label>Familjens e-post<input id="famEm" type="email" autocomplete="username" required></label><label>Familjens lösenord<input id="famPw" type="password" autocomplete="current-password" required></label><button class="pri">Logga in</button><p id="loginErr" class="small" style="color:var(--coral)"></p></form><p class="small muted">Du behöver bara logga in en gång på varje telefon.</p>`;
   if(!db){app.innerHTML=err?`<div class="empty">${esc(err)}</div>`:'<p class="muted">Laddar…</p>';return}
   if(!who)return app.innerHTML=whoView();
-  if(who==='parent')return app.innerHTML=parentView();
+  if(isP())return app.innerHTML=parentView();
   if(k)return app.innerHTML=kidView(k);
   app.innerHTML='<p class="muted">Laddar…</p>';
 }
@@ -282,7 +298,7 @@ function whoView(){
   return `<h2>Vilken hjälte är du?</h2>
   ${!S.kids.length&&S.ready.kids?'<p class="muted">Inga hjältar tillagda än. Tryck på Förälder och lägg till barnen under fliken Barn.</p>':''}
   <div class="who">${kidsSorted().map(k=>`<button data-who="${esc(k.id)}">${av(k)}${esc(k.name)}</button>`).join('')}
-  <button data-who="parent"><span class="av" style="background:var(--night);color:var(--gold);font:44px Bangers,sans-serif">F</span>Förälder</button></div>`;
+  ${parents().map(p=>`<button data-who="p:${esc(p.id)}"><span class="av" style="background:var(--night);color:var(--gold);font:44px Bangers,sans-serif">${esc((p.name||'F').trim()[0]||'F').toUpperCase()}</span>${esc(p.name)}</button>`).join('')}</div>`;
 }
 function tabsHtml(T,cur){return `<div class="tabs" role="tablist">${T.map(([id,l,n])=>`<button role="tab" aria-selected="${cur===id}" data-tab="${id}">${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('')}</div>`}
 
@@ -313,7 +329,7 @@ function questsView(k){
     return `<div class="card chore ${st&&st!=='rejected'?'done':''}">
     ${d?.photo&&!taken?`<img src="${imgSrc(d.photo)}" alt="Ditt foto" data-big="${esc(d.photo)}">`:''}
     <div class="t"><b>${esc(c.title)}</b><span class="small">${coins(c.points)}${extra&&c.price?` · <b>${kr(c.price)}</b>`:''}${c.photo?' · foto krävs':''}${c.rep==='weekly'?' · en gång i veckan':''}${c.base?' · krävs för månadspeng':''}</span>
-    ${chip?`<div>${chip}</div>`:''}${d?.reply&&!taken?`<div class="small">Förälder: ${esc(d.reply)}</div>`:''}</div>
+    ${chip?`<div>${chip}</div>`:''}${d?.reply&&!taken?`<div class="small">${esc(d.reviewedBy||'Förälder')}: ${esc(d.reply)}</div>`:''}</div>
     ${taken?'':!st||st==='rejected'?`<button class="pri" data-do="${esc(c.id)}">Klart!</button>`:st==='pending'&&d.kidId===k.id?`<button class="ghost" data-undo="${esc(d.id)}">Ångra</button>`:''}</div>`};
   return `${rem}<h2>Dagens uppdrag</h2><p class="small muted">${!present(t)?'Du är inte här den här veckan.':mine.length?`${fin} av ${mine.length} klara`:''}</p>
   <div class="list">${mine.map(i=>card(i,false)).join('')||'<div class="empty">Inga uppdrag i dag. Skönt!</div>'}</div>
@@ -325,7 +341,7 @@ function history(kidId){
   const old=S.done.filter(x=>x.kidId===kidId&&x.date<t).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).slice(0,12);
   if(!old.length)return '';
   return `<h2>Senaste dagarna</h2><div class="card">${old.map(x=>`<div class="item"><div class="t">${esc(x.title)} <span class="small muted">${esc(fmtDate(x.date))}</span></div>${coins(x.points)}
-  <span class="chip ${x.status==='approved'?'a':x.status==='pending'?'p':'r'}">${x.status==='approved'?'Godkänd':x.status==='pending'?'Väntar':'Ej godkänd'}</span></div>`).join('')}</div>`;
+  <span class="chip ${x.status==='approved'?'a':x.status==='pending'?'p':'r'}">${x.status==='approved'?'Godkänd':x.status==='pending'?'Väntar':'Ej godkänd'}${x.reviewedBy&&x.status!=='pending'?' av '+esc(x.reviewedBy):''}</span></div>`).join('')}</div>`;
 }
 
 function parentView(){
@@ -383,7 +399,6 @@ function settingsTab(){
   const wk=monday(new Date());
   let nx=addDays(wk,7);for(let i=0;i<8&&!present(nx);i++)nx=addDays(nx,7);
   return `<form class="grid card" id="fPinSet">
-  <label>Ny föräldrakod (lämna tom för att behålla)<input id="pinNew" inputmode="numeric" maxlength="8" autocomplete="off"></label>
   <label>Barnen är hos mig<select id="schedNew">${[['all','Alla veckor'],['alt','Varannan vecka'],['even','Jämna veckor'],['odd','Udda veckor']].map(([v,l])=>`<option value="${v}" ${(S.cfg.sched||'all')===v?'selected':''}>${l}</option>`).join('')}</select></label>
   <label>En fredag då barnen kom (för varannan vecka)<input id="anchorNew" type="date" value="${esc(S.cfg.anchor||'')}"></label>
   <label>Jokrar för veckor i rad<select id="jokNew">${[0,1,2,3].map(n=>`<option value="${n}" ${(S.cfg.jokers===undefined?1:+S.cfg.jokers)===n?'selected':''}>${n===0?'Inga, missad vecka nollställer':n+' missade veckor får hoppas över'}</option>`).join('')}</select></label>
@@ -391,7 +406,10 @@ function settingsTab(){
   <label>Bonus vid 12 veckor i rad (kr)<input id="b12New" type="number" min="0" inputmode="decimal" value="${esc(S.cfg.b12||'')}"></label>
   <button class="pri">Spara</button></form>
   <p class="small muted">Veckorna räknas fredag till fredag. Nu: ${present(today())?'barnen är hos dig':'barnen är inte hos dig'}. Nästa period hos dig börjar fredag ${esc(fmtDate(nx))}. En enskild vecka ändras under Översikt.</p>
-  <p class="small muted">${S.pin?'En föräldrakod är satt.':'Ingen föräldrakod är satt, så vem som helst kan öppna föräldraläget.'} Koden hindrar att barnen råkar godkänna sina egna uppdrag, men den är ingen riktig säkerhetsspärr.</p>
+  <h2>Föräldrar</h2>
+  <div class="card">${(S.cfg.parents||[]).map(p=>`<div class="item"><div class="t"><b>${esc(p.name)}</b><div class="small muted">${p.pin?'Har egen kod':'Ingen kod än'}</div></div><input id="ppin_${esc(p.id)}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ny kod" aria-label="Ny kod för ${esc(p.name)}" style="width:7.5em"><button class="x" data-ppin="${esc(p.id)}">Spara kod</button><button class="x" data-rmpar="${esc(p.id)}">Ta bort</button></div>`).join('')||'<p class="muted">Lägg till båda föräldrarna, med var sin kod.</p>'}</div>
+  <form class="grid card" id="fPar" style="margin-top:12px"><label>Förälderns namn<input id="parName" required maxlength="20" placeholder="T.ex. Pappa"></label><label>Egen kod (siffror)<input id="parPin" inputmode="numeric" maxlength="8" autocomplete="off"></label><button class="pri">Lägg till förälder</button></form>
+  <p class="small muted">Varje förälder öppnar föräldraläget med sin egen kod, och det syns vem som godkände ett uppdrag. Koden hindrar att barnen råkar godkänna sina egna uppdrag, men den är ingen riktig säkerhetsspärr.</p>
   <h2>Påminnelser</h2>
   <form class="grid card" id="fRem"><label>Påminnelse<input id="rText" required maxlength="80" placeholder="T.ex. Packa gympapåsen"></label>
   <label>Till<select id="rKid"><option value="*">Alla barn</option>${kidsSorted().map(k=>`<option value="${esc(k.id)}">${esc(k.name)}</option>`).join('')}</select></label>
@@ -404,7 +422,7 @@ function settingsTab(){
 }
 
 /* ---------- familjen ---------- */
-const meName=()=>who==='parent'?'Förälder':(kidById(who)?.name||'');
+const meName=()=>isP()?(parentById(who.slice(2))?.name||'Förälder'):(kidById(who)?.name||'');
 function familyView(){
   const T=[['shop','Inköp',S.shop.filter(x=>!x.done).length],['food','Mat'],['cal','Kalender'],['board','Tavla'],['turns','Turordning']];
   const cur=T.some(x=>x[0]===fam)?fam:'shop';
@@ -429,7 +447,7 @@ function foodView(){
   <form id="fIng" class="row"><textarea id="ingText" rows="2" placeholder="En sak per rad, eller med komma" style="flex:1 1 220px"></textarea><button class="pri">Lägg till</button></form>
   <h2>Önskemat</h2>
   <form class="row" id="fWish"><input id="wText" required maxlength="60" placeholder="Vad vill du äta?" style="flex:1 1 200px"><button class="pri">Önska</button></form>
-  <div class="card" style="margin-top:12px">${wishes.map(x=>`<div class="item"><div class="t"><b>${esc(x.dish)}</b> <span class="small muted">${esc(x.by||'')}</span></div>${who==='parent'?`<select data-wishday="${esc(x.id)}" aria-label="Lägg på dag" style="width:auto"><option value="">Lägg på dag…</option>${days.map(d=>`<option value="${d}">${esc(fmtDate(d))}</option>`).join('')}</select>`:''}<button class="x" data-rmwish="${esc(x.id)}" aria-label="Ta bort">✕</button></div>`).join('')||'<p class="muted">Inga önskningar än.</p>'}</div>`;
+  <div class="card" style="margin-top:12px">${wishes.map(x=>`<div class="item"><div class="t"><b>${esc(x.dish)}</b> <span class="small muted">${esc(x.by||'')}</span></div>${isP()?`<select data-wishday="${esc(x.id)}" aria-label="Lägg på dag" style="width:auto"><option value="">Lägg på dag…</option>${days.map(d=>`<option value="${d}">${esc(fmtDate(d))}</option>`).join('')}</select>`:''}<button class="x" data-rmwish="${esc(x.id)}" aria-label="Ta bort">✕</button></div>`).join('')||'<p class="muted">Inga önskningar än.</p>'}</div>`;
 }
 function calView(){
   const t=today();
@@ -442,18 +460,18 @@ function calView(){
   <label>Notering, t.ex. skjuts<input id="eNote" maxlength="80"></label><button class="pri">Lägg till</button></form>
   <div class="card" style="margin-top:12px">${ev.map(e=>{const h=e.date!==last?`<h3>${esc(fmtDate(e.date))}${e.date===t?' · i dag':''}</h3>`:'';last=e.date;
     return h+`<div class="item"><div class="t"><b>${e.time?esc(e.time)+' ':''}${esc(e.title)}</b><div class="small muted">${e.who?esc(kidById(e.who)?.name||''):'Alla'}${e.note?' · '+esc(e.note):''}</div></div><button class="x" data-rmev="${esc(e.id)}" aria-label="Ta bort">✕</button></div>`}).join('')||'<p class="muted">Inget inplanerat.</p>'}</div>
-  ${old.length&&who==='parent'?`<div class="row" style="margin-top:10px"><button class="ghost" data-clearev="1">Ta bort ${old.length} passerade</button></div>`:''}`;
+  ${old.length&&isP()?`<div class="row" style="margin-top:10px"><button class="ghost" data-clearev="1">Ta bort ${old.length} passerade</button></div>`:''}`;
 }
 function boardView(){
   const posts=S.notes.slice().sort((a,b)=>b.at-a.at).slice(0,40);
   return `<form class="row" id="fNote"><input id="nText" required maxlength="200" placeholder="Skriv ett meddelande till familjen" style="flex:1 1 220px"><button class="pri">Sätt upp</button></form>
-  <div style="margin-top:12px">${posts.map(p=>`<div class="post"><div>${esc(p.text)}</div><div class="row small muted" style="justify-content:space-between"><span>${esc(p.by||'')} · ${new Date(p.at).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'numeric'})} ${new Date(p.at).toTimeString().slice(0,5)}</span>${who==='parent'||p.by===meName()?`<button class="x" data-rmnote="${esc(p.id)}">Ta bort</button>`:''}</div></div>`).join('')||'<p class="muted">Tavlan är tom.</p>'}</div>`;
+  <div style="margin-top:12px">${posts.map(p=>`<div class="post"><div>${esc(p.text)}</div><div class="row small muted" style="justify-content:space-between"><span>${esc(p.by||'')} · ${new Date(p.at).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'numeric'})} ${new Date(p.at).toTimeString().slice(0,5)}</span>${isP()||p.by===meName()?`<button class="x" data-rmnote="${esc(p.id)}">Ta bort</button>`:''}</div></div>`).join('')||'<p class="muted">Tavlan är tom.</p>'}</div>`;
 }
 function turnsView(){
   const list=S.turns.slice().sort((a,b)=>(a.created||0)-(b.created||0));
   return `${list.map(x=>{const ord=(x.order||[]).filter(kidById);const i=(x.idx||0)%Math.max(1,ord.length);const k=kidById(ord[i]);const nx=kidById(ord[(i+1)%Math.max(1,ord.length)]);
-    return `<div class="card turn" style="margin-bottom:14px">${k?av(k,'sm'):''}<div class="t"><b>${esc(x.title)}</b><div class="small">Nu: <b>${esc(k?.name||'–')}</b>${nx&&nx!==k?` · sedan ${esc(nx.name)}`:''}</div></div><button class="gold" data-turn="${esc(x.id)}">Nästa</button>${who==='parent'?`<button class="x" data-rmturn="${esc(x.id)}">Ta bort</button>`:''}</div>`}).join('')||'<p class="muted">Ingen turordning än.</p>'}
-  ${who==='parent'?`<form class="row" id="fTurn" style="margin-top:12px"><input id="tText" required maxlength="40" placeholder="T.ex. Välja film" style="flex:1 1 200px"><button class="pri">Lägg till turordning</button></form>
+    return `<div class="card turn" style="margin-bottom:14px">${k?av(k,'sm'):''}<div class="t"><b>${esc(x.title)}</b><div class="small">Nu: <b>${esc(k?.name||'–')}</b>${nx&&nx!==k?` · sedan ${esc(nx.name)}`:''}</div></div><button class="gold" data-turn="${esc(x.id)}">Nästa</button>${isP()?`<button class="x" data-rmturn="${esc(x.id)}">Ta bort</button>`:''}</div>`}).join('')||'<p class="muted">Ingen turordning än.</p>'}
+  ${isP()?`<form class="row" id="fTurn" style="margin-top:12px"><input id="tText" required maxlength="40" placeholder="T.ex. Välja film" style="flex:1 1 200px"><button class="pri">Lägg till turordning</button></form>
   ${S.turns.length?'':'<div class="row" style="margin-top:10px"><button class="gold" data-seed="turns">Lägg till Sitta fram, Välja film och Välja middag</button></div>'}`:''}
   <p class="small muted">Turen går i åldersordning. Tryck Nästa när det är nästa persons tur.</p>`;
 }
@@ -498,13 +516,15 @@ $('fDone').addEventListener('submit',async e=>{
 });
 
 /* ---------- kod ---------- */
-function askPin(){
-  if(!S.pin){who='parent';store('sysslor.who','parent');render();return}
+let pinFor=null;
+function askPin(pid){
+  const p=parentById(pid);pinFor=pid;
+  if(!p||!p.pin){who='p:'+pid;store('sysslor.who',who);render();return}
   $('pinIn').value='';$('pinErr').textContent='';$('dPin').showModal();
 }
 $('pinCancel').addEventListener('click',()=>$('dPin').close());
 $('fPin').addEventListener('submit',e=>{e.preventDefault();
-  if($('pinIn').value.trim()===S.pin){$('dPin').close();who='parent';store('sysslor.who','parent');render()}
+  if($('pinIn').value.trim()===String(parentById(pinFor)?.pin||'')){$('dPin').close();who='p:'+pinFor;store('sysslor.who',who);render()}
   else $('pinErr').textContent='Fel kod.';
 });
 $('swap').addEventListener('click',()=>{who=null;store('sysslor.who');render()});
@@ -517,13 +537,15 @@ document.addEventListener('click',async e=>{
   const d=b.dataset;
   try{
     if(d.big){$('bigImg').src=imgSrc(d.big);$('big').showModal();return}
-    if(d.who){if(d.who==='parent')askPin();else{who=d.who;store('sysslor.who',who);render()}return}
+    if(d.who){if(d.who.startsWith('p:'))askPin(d.who.slice(2));else{who=d.who;store('sysslor.who',who);render()}return}
     if(d.tab){tab=d.tab;store('hh.tab',tab);render();return}
     if(d.fam){fam=d.fam;store('hh.fam',fam);render();return}
     if(d.do){const c=S.chores.find(c=>c.id===d.do);if(c)openDone(c);return}
     if(d.undo){b.disabled=true;await db.doc('done/'+d.undo).delete();return}
     if(d.app||d.rej){b.disabled=true;const id=d.app||d.rej;
-      await db.doc('done/'+id).update({status:d.app?'approved':'rejected',reply:($('rep_'+id)?.value||'').trim(),reviewedAt:Date.now()});if(d.app)confetti();return}
+      await db.doc('done/'+id).update({status:d.app?'approved':'rejected',reply:($('rep_'+id)?.value||'').trim(),reviewedAt:Date.now(),reviewedBy:meName()});if(d.app)confetti();return}
+    if(d.ppin){const pin=$('ppin_'+d.ppin).value.trim();await setCfg({parents:(S.cfg.parents||[]).map(p=>p.id===d.ppin?{...p,pin}:p)});alertBar('Koden är sparad.');return}
+    if(d.rmpar){if(b.dataset.sure){await setCfg({parents:(S.cfg.parents||[]).filter(p=>p.id!==d.rmpar)})}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
     if(d.pause){const c=S.chores.find(c=>c.id===d.pause);b.disabled=true;await db.doc('chores/'+c.id).update({paused:!c.paused});return}
     if(d.logout){await sb.auth.signOut();store('sysslor.who');location.reload();return}
     if(d.week){b.disabled=true;await setCfg({weeks:{...(S.cfg.weeks||{}),[monday(new Date())]:d.week==='1'}});return}
@@ -555,12 +577,13 @@ document.addEventListener('change',async e=>{
     if(d.kidphoto&&el.files[0]){alertBar('Laddar upp foto…');const blob=await shrink(el.files[0],400,true);const {id}=await assets.upload(blob);await db.doc('kids/'+d.kidphoto).update({photo:id});alertBar('Fotot är sparat.')}
   }catch(er){alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
 });
-const FORMS=['fChore','fKid','fPinSet','fShop','fWish','fEv','fNote','fTurn','fRem','fIng'];
+const FORMS=['fPar','fChore','fKid','fPinSet','fShop','fWish','fEv','fNote','fTurn','fRem','fIng'];
 document.addEventListener('submit',async e=>{
   const f=e.target;if(!FORMS.includes(f.id))return;
   e.preventDefault();const btn=f.querySelector('button');btn.disabled=true;
   const v=i=>$(i).value.trim(),now=Date.now(),by=meName();
   try{
+    if(f.id==='fPar'){await setCfg({parents:[...(S.cfg.parents||[]),{id:rid(),name:v('parName'),pin:v('parPin')}]});$('parName').value='';$('parPin').value=''}
     if(f.id==='fKid'){const name=v('kName');if(name){
       const used=S.kids.map(k=>k.color);const color=COLORS.find(c=>!used.includes(c))||COLORS[S.kids.length%COLORS.length];
       await db.doc('kids/'+rid()).set({name,color,order:S.kids.length});$('kName').value=''}}
@@ -573,7 +596,7 @@ document.addEventListener('submit',async e=>{
       else for(const kidId of sel==='all'?S.kids.map(k=>k.id):[sel])await db.doc('chores/'+rid()).set({...base,kidId,base:$('cBase').checked});
       $('cTitle').value='';
     }
-    if(f.id==='fPinSet'){await setCfg({pin:v('pinNew')||S.pin,sched:$('schedNew').value,anchor:$('anchorNew').value||S.cfg.anchor||'',jokers:+$('jokNew').value,b4:Math.max(0,+$('b4New').value||0),b12:Math.max(0,+$('b12New').value||0)});$('pinNew').value='';alertBar('Inställningarna är sparade.')}
+    if(f.id==='fPinSet'){await setCfg({pin:S.pin,sched:$('schedNew').value,anchor:$('anchorNew').value||S.cfg.anchor||'',jokers:+$('jokNew').value,b4:Math.max(0,+$('b4New').value||0),b12:Math.max(0,+$('b12New').value||0)});$('pinNew').value='';alertBar('Inställningarna är sparade.')}
     if(f.id==='fShop'){await db.doc('shop/'+rid()).set({text:v('sText'),by,done:false,at:now});$('sText').value=''}
     if(f.id==='fIng'){const items=$('ingText').value.split(/[\n,]/).map(s=>s.trim()).filter(Boolean);for(const text of items)await db.doc('shop/'+rid()).set({text,by,done:false,at:Date.now()});$('ingText').value='';if(items.length)alertBar(items.length+' saker lades i inköpslistan.')}
     if(f.id==='fWish'){await db.doc('wishes/'+rid()).set({dish:v('wText'),by,at:now});$('wText').value=''}
