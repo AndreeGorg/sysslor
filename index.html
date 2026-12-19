@@ -30,7 +30,8 @@ h2{font-size:24px;font-weight:900;margin:22px 0 10px;line-height:1.1}
 .muted{color:var(--mute)}.small{font-size:14px}
 .who{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:8px}
 .who button{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 10px;background:var(--card);border:2px solid var(--line);border-radius:22px;font-size:20px}
-.av{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:32px}
+.av{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:32px;object-fit:cover;flex:none}
+label.btn{display:inline-grid;place-items:center;min-height:44px;padding:10px 16px;border-radius:14px;border:2px solid var(--line);font-weight:800;cursor:pointer}label.btn input{position:absolute;opacity:0;width:1px;height:1px}label.btn:focus-within{outline:3px solid var(--sky)}
 .hero{background:var(--sun);color:var(--sunInk);margin:-16px -16px 8px;padding:6px 16px 22px}
 .hero .in{max-width:900px;margin:auto;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .hero h2{margin:0;font-size:34px}
@@ -155,7 +156,7 @@ const doneById=id=>S.done.find(x=>x.id===id);
 const kidById=id=>S.kids.find(k=>k.id===id);
 const pts=(kid,from)=>S.done.filter(x=>x.kidId===kid&&x.status==='approved'&&x.date>=from).reduce((a,x)=>a+(+x.points||0),0);
 let imgSrcFn=()=>'';const imgSrc=id=>imgSrcFn(id);
-const av=k=>`<span class="av" style="background:${COLORS.includes(k.color)?k.color:COLORS[0]}">${esc((k.name||'?').trim()[0]||'?').toUpperCase()}</span>`;
+const av=k=>k.photo?`<img class="av" src="${imgSrc(k.photo)}" alt="">`:`<span class="av" style="background:${COLORS.includes(k.color)?k.color:COLORS[0]}">${esc((k.name||'?').trim()[0]||'?').toUpperCase()}</span>`;
 
 function render(){
   const app=$('app');
@@ -261,7 +262,7 @@ function choresTab(){
 }
 function kidsTab(){
   return `<form class="grid" id="fKid"><label>Namn<input id="kName" required maxlength="30" placeholder="Barnets namn"></label><button class="pri">Lägg till barn</button></form>
-  <div class="list" style="margin-top:12px">${S.kids.map(k=>`<div class="chore">${av(k)}<div class="t"><b>${esc(k.name)}</b></div><button class="ghost" data-delkid="${esc(k.id)}">Ta bort</button></div>`).join('')}</div>`;
+  <div class="list" style="margin-top:12px">${S.kids.map(k=>`<div class="chore">${av(k)}<div class="t"><b>${esc(k.name)}</b></div><label class="btn">${k.photo?'Byt foto':'Lägg till foto'}<input type="file" accept="image/*" data-kidphoto="${esc(k.id)}"></label><button class="ghost" data-delkid="${esc(k.id)}">Ta bort</button></div>`).join('')}</div>`;
 }
 function settingsTab(){
   return `<form class="grid" id="fPinSet"><label>Ny föräldrakod (siffror, lämna tom för att behålla)<input id="pinNew" inputmode="numeric" maxlength="8" autocomplete="off" value=""></label><label>Barnen är hos mig<select id="schedNew">${[['all','Alla veckor'],['alt','Varannan vecka'],['even','Jämna veckor'],['odd','Udda veckor']].map(([v,l])=>`<option value="${v}" ${(S.cfg.sched||'all')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>En fredag då barnen kom till dig (för varannan vecka)<input id="anchorNew" type="date" value="${esc(S.cfg.anchor||'')}"></label><label>Månadspeng i kronor (om grundsysslorna är klara)<input id="allowNew" type="number" min="0" inputmode="numeric" value="${S.cfg.allow||''}"></label><label>Extra kronor per poäng (0 = av)<input id="krNew" type="number" min="0" step="0.1" inputmode="decimal" value="${S.kr||''}"></label><button class="pri">Spara</button></form>
@@ -344,7 +345,19 @@ document.addEventListener('click',async e=>{
     if(d.delkid){if(b.dataset.sure){await db.doc('kids/'+d.delkid).delete()}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}return}
   }catch(er){b.disabled=false;alertBar('Kunde inte spara: '+(er?.message||'okänt fel'))}
 });
-document.addEventListener('change',e=>{if(e.target.id==='cRep')$('cDaysW').hidden=e.target.value!=='days'});
+document.addEventListener('change',async e=>{
+  if(e.target.id==='cRep')$('cDaysW').hidden=e.target.value!=='days';
+  const kid=e.target.dataset?.kidphoto;if(!kid||!e.target.files[0])return;
+  const k=kidById(kid);if(!k)return;alertBar('Laddar upp foto…');
+  try{
+    const bmp=await createImageBitmap(e.target.files[0],{imageOrientation:'from-image'});
+    const sz=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');c.width=c.height=400;
+    c.getContext('2d').drawImage(bmp,(bmp.width-sz)/2,(bmp.height-sz)/2,sz,sz,0,0,400,400);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+    const {id}=await assets.upload(blob);
+    await db.doc('kids/'+kid).update({photo:id});alertBar('Fotot är sparat.');
+  }catch(er){alertBar('Kunde inte spara fotot: '+(er?.message||'okänt fel'))}
+});
 document.addEventListener('submit',async e=>{
   const f=e.target;if(!['fChore','fKid','fPinSet'].includes(f.id))return;
   e.preventDefault();const btn=f.querySelector('button');btn.disabled=true;
