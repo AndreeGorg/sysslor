@@ -133,7 +133,7 @@ label.btn{display:inline-grid;place-items:center;min-height:44px;padding:8px 14p
 </form></dialog>
 
 <dialog id="dPin"><form method="dialog" id="fPin">
-<h3>Föräldraläge</h3><p class="muted small">Skriv föräldrakoden.</p>
+<h3 id="pinH">Föräldraläge</h3><p class="muted small" id="pinP">Skriv föräldrakoden.</p>
 <input id="pinIn" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Föräldrakod">
 <p id="pinErr" class="small" style="color:var(--coral);min-height:1.4em"></p>
 <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="pinCancel">Avbryt</button><button class="pri">Öppna</button></div>
@@ -557,14 +557,22 @@ let pinFor=null;
 function askPin(pid){
   const p=parentById(pid);pinFor=pid;
   if(!p||!p.pin){who='p:'+pid;store('sysslor.who',who);render();return}
+  $('pinH').textContent='Föräldraläge';$('pinP').textContent='Skriv föräldrakoden.';
+  $('pinIn').value='';$('pinErr').textContent='';$('dPin').showModal();
+}
+function askSwap(){
+  if(!parents().some(p=>p.pin)){who=null;store('sysslor.who');render();return}
+  pinFor='*';$('pinH').textContent='Byta hjälte?';$('pinP').textContent='Den här telefonen är låst till '+meName()+'. En förälder behöver skriva sin kod för att byta.';
   $('pinIn').value='';$('pinErr').textContent='';$('dPin').showModal();
 }
 $('pinCancel').addEventListener('click',()=>$('dPin').close());
 $('fPin').addEventListener('submit',e=>{e.preventDefault();
-  if($('pinIn').value.trim()===String(parentById(pinFor)?.pin||'')){$('dPin').close();who='p:'+pinFor;store('sysslor.who',who);render()}
+  const v=$('pinIn').value.trim();
+  if(pinFor==='*'){if(v&&parents().some(p=>p.pin&&String(p.pin)===v)){$('dPin').close();who=null;store('sysslor.who');render()}else $('pinErr').textContent='Fel kod.';return}
+  if(v===String(parentById(pinFor)?.pin||'')){$('dPin').close();who='p:'+pinFor;store('sysslor.who',who);render()}
   else $('pinErr').textContent='Fel kod.';
 });
-$('swap').addEventListener('click',()=>{who=null;store('sysslor.who');render()});
+$('swap').addEventListener('click',()=>{if(who&&!isP())return askSwap();who=null;store('sysslor.who');render()});
 $('big').addEventListener('click',()=>$('big').close());
 
 /* ---------- händelser ---------- */
