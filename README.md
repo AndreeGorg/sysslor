@@ -1,4 +1,4 @@
-# Sysslor
+# Husets hjältar
 
 Familjens sysslo-app. Barnen bockar av sysslor med foto som bevis, föräldrar godkänner. Data och foton ligger i Supabase.
 
